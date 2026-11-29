@@ -1,11 +1,28 @@
 "use client";
 
+import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { login, LoginError } from "@/lib/auth";
 import { buttonClass, inputClass, labelClass, validateCredentials } from "../validation";
 
 export default function LoginPage() {
+  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+
+  const signIn = useMutation({
+    mutationFn: ({ email, password }: { email: string; password: string }) => login(email, password),
+    // replace, not push: Back from the feed should not return to the sign-in form.
+    onSuccess: () => router.replace("/feed"),
+    onError: (err) =>
+      setError(
+        // One message for both a wrong password and an unknown email: never say which one.
+        err instanceof LoginError && err.status === 401
+          ? "Incorrect email or password"
+          : "Sign-in failed. Please try again.",
+      ),
+  });
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -17,7 +34,7 @@ export default function LoginPage() {
     setError(message);
     if (message) return;
 
-    // TODO(#3): call the login endpoint through src/lib/api once the API contract is published.
+    signIn.mutate({ email, password });
   }
 
   return (
@@ -43,8 +60,13 @@ export default function LoginPage() {
         </p>
       )}
 
-      <button type="submit" className={buttonClass}>
-        Sign in
+      <button
+        type="submit"
+        disabled={signIn.isPending}
+        aria-busy={signIn.isPending}
+        className={`${buttonClass} disabled:cursor-not-allowed disabled:opacity-60`}
+      >
+        {signIn.isPending ? "Signing in…" : "Sign in"}
       </button>
 
       <p className="text-center text-sm text-zinc-600 dark:text-zinc-400">
