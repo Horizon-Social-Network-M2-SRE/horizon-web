@@ -1,7 +1,10 @@
 "use client";
 
+import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { LoginError, register, RegisterError, type RegisterInput } from "@/lib/auth";
 import { buttonClass, inputClass, labelClass, validateCredentials } from "../validation";
 
 type UserType = "student" | "staff" | "teacher";
@@ -13,24 +16,64 @@ const EXTRA_FIELD: Record<UserType, { name: string; label: string }> = {
   teacher: { name: "speciality", label: "Speciality" },
 };
 
+// The body for the chosen type: only its own field is sent (the API refuses the others).
+function toRegisterInput(data: FormData, userType: UserType): RegisterInput {
+  const text = (name: string) => String(data.get(name) ?? "").trim();
+  const common = {
+    firstName: text("firstName"),
+    lastName: text("lastName"),
+    email: text("email"),
+    // Not trimmed: spaces are part of the password, as on the server.
+    password: String(data.get("password") ?? ""),
+  };
+  switch (userType) {
+    case "student":
+      return { ...common, userType, major: text("major") };
+    case "staff":
+      return { ...common, userType, adminRole: text("adminRole") };
+    case "teacher":
+      return { ...common, userType, speciality: text("speciality") };
+  }
+}
+
+function errorMessage(err: Error): string {
+  if (err instanceof RegisterError && err.status === 409) {
+    return "An account with this email already exists.";
+  }
+  if (err instanceof RegisterError && err.status === 422) {
+    return err.detail ? `Check the form: ${err.detail}` : "Check the form and try again.";
+  }
+  if (err instanceof LoginError) {
+    // The account exists; only the automatic sign-in failed.
+    return "Your account was created. Please sign in.";
+  }
+  return "Registration failed. Please try again.";
+}
+
 export default function RegisterPage() {
+  const router = useRouter();
   const [userType, setUserType] = useState<UserType>("student");
   const [error, setError] = useState<string | null>(null);
   const extra = EXTRA_FIELD[userType];
 
+  const signUp = useMutation({
+    mutationFn: register,
+    // replace, not push: Back from the feed should not return to the register form.
+    onSuccess: () => router.replace("/feed"),
+    onError: (err) => setError(errorMessage(err)),
+  });
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    const email = String(data.get("email") ?? "");
-    const password = String(data.get("password") ?? "");
+    const input = toRegisterInput(data, userType);
 
-    const message = validateCredentials(email, password);
+    const missing = [input.firstName, input.lastName, String(data.get(extra.name) ?? "").trim()].includes("");
+    const message = missing ? "Fill in every field." : validateCredentials(input.email, input.password);
     setError(message);
     if (message) return;
 
-    // TODO(#3): call the register endpoint through src/lib/api once the API contract is published.
-    // Payload: firstName, lastName, email, password, userType and the type-specific
-    // field (major | adminRole | speciality).
+    signUp.mutate(input);
   }
 
   return (
@@ -84,8 +127,13 @@ export default function RegisterPage() {
         </p>
       )}
 
-      <button type="submit" className={buttonClass}>
-        Create account
+      <button
+        type="submit"
+        disabled={signUp.isPending}
+        aria-busy={signUp.isPending}
+        className={`${buttonClass} disabled:cursor-not-allowed disabled:opacity-60`}
+      >
+        {signUp.isPending ? "Creating account…" : "Create account"}
       </button>
 
       <p className="text-center text-sm text-zinc-600 dark:text-zinc-400">
