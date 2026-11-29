@@ -5,6 +5,7 @@
 // The refresh token is an httpOnly cookie (path /api/auth) that only the browser sends.
 import type { Client } from "openapi-fetch";
 import { api } from "./api/client";
+import type { components } from "./api/schema";
 
 // The auth part of the backend contract, written by hand until horizon-backend publishes
 // openapi.json and `npm run api:generate` replaces the placeholder schema (then drop this
@@ -76,4 +77,44 @@ export async function logout(): Promise<void> {
   await authApi.POST("/auth/logout", {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
+}
+
+/** The register body: the profile of the chosen user type plus the password (generated from the contract). */
+export type RegisterInput =
+  | components["schemas"]["StudentRegister"]
+  | components["schemas"]["StaffRegister"]
+  | components["schemas"]["TeacherRegister"];
+
+/**
+ * A failed registration. `status` is 409 when the email is already registered, 422 when a field is
+ * refused by the server (`detail` is then its first message, e.g. a reserved email domain).
+ */
+export class RegisterError extends Error {
+  constructor(
+    readonly status: number,
+    readonly detail?: string,
+  ) {
+    super(detail ?? `Registration failed (${status})`);
+    this.name = "RegisterError";
+  }
+}
+
+// FastAPI answers {"detail": "..."} for its own errors and {"detail": [{"msg": ...}]} for a 422.
+function firstDetail(error: unknown): string | undefined {
+  const detail = (error as { detail?: unknown } | null)?.detail;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail) && typeof detail[0]?.msg === "string") return detail[0].msg;
+  return undefined;
+}
+
+/**
+ * Creates the account, then signs in with the same credentials: register itself does not sign in.
+ * Throws RegisterError if the account is not created, LoginError if only the sign-in fails.
+ */
+export async function register(input: RegisterInput): Promise<void> {
+  const { error, response } = await api.POST("/auth/register", { body: input });
+  if (error !== undefined || !response.ok) {
+    throw new RegisterError(response.status, firstDetail(error));
+  }
+  await login(input.email, input.password);
 }
