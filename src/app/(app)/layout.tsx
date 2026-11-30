@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/brand";
+import { SessionGate } from "./session-gate";
 import { SignOutButton } from "./sign-out-button";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -19,7 +20,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
-        {children}
+        <SessionGate>{children}</SessionGate>
       </main>
     </div>
   );

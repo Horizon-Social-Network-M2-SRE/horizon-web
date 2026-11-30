@@ -1,0 +1,28 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { restoreSession } from "@/lib/auth";
+
+/**
+ * Signed-in pages need an access token. After a reload, or the redirect back from Google, only
+ * the refresh cookie is left: trade it for a token, or send the visitor to sign in.
+ */
+export function SessionGate({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    restoreSession().then((signedIn) => {
+      if (!active) return;
+      if (signedIn) setReady(true);
+      else router.replace("/login");
+    });
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  return ready ? children : <p className="py-10 text-center text-ink-muted">Signing you in…</p>;
+}

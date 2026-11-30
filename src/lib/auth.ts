@@ -4,7 +4,7 @@
 // or a cookie written by JS, so a script injected into the page cannot read it back later.
 // The refresh token is an httpOnly cookie (path /api/auth) that only the browser sends.
 import type { Client } from "openapi-fetch";
-import { api } from "./api/client";
+import { api, baseUrl } from "./api/client";
 import type { components } from "./api/schema";
 
 // The auth part of the backend contract, written by hand until horizon-backend publishes
@@ -117,4 +117,48 @@ export async function register(input: RegisterInput): Promise<void> {
     throw new RegisterError(response.status, firstDetail(error));
   }
   await login(input.email, input.password);
+}
+
+/**
+ * Gets a new access token from the refresh cookie: after a page reload, or after the redirect
+ * back from Google (which signs in with the cookie only). Returns false when there is no session.
+ */
+export async function restoreSession(): Promise<boolean> {
+  if (accessToken) return true;
+  const { data } = await api.POST("/auth/refresh");
+  accessToken = data?.access_token ?? null;
+  return accessToken !== null;
+}
+
+/** Full-page navigation target of "Continue with Google": the API sends the browser to Google. */
+export const googleStartUrl = `${baseUrl}/auth/google/start`;
+
+/** Why the API sent the browser back from Google to /login (?error=google_...). */
+export const GOOGLE_ERRORS: Record<string, string> = {
+  google_domain: "Use your Horizon Google account (@horizon-tech.tn or @horizon-university.tn).",
+  google_cancelled: "Google sign-in was cancelled.",
+  google_failed: "Google sign-in did not work. Please try again.",
+  google_unavailable: "Google sign-in is not available right now. Use your email and password.",
+};
+
+export type GooglePending = components["schemas"]["GoogleSignupPending"];
+
+export type GoogleSignupInput =
+  | components["schemas"]["StudentGoogleSignup"]
+  | components["schemas"]["StaffGoogleSignup"]
+  | components["schemas"]["TeacherGoogleSignup"];
+
+/** The person Google just signed in, waiting for their role; null when the step expired. */
+export async function getGoogleSignup(): Promise<GooglePending | null> {
+  const { data } = await api.GET("/auth/google/signup");
+  return data ?? null;
+}
+
+/** Creates the account from the Google identity plus the role, and signs in. */
+export async function completeGoogleSignup(input: GoogleSignupInput): Promise<void> {
+  const { data, error, response } = await api.POST("/auth/google/signup", { body: input });
+  if (!data) {
+    throw new RegisterError(response.status, firstDetail(error));
+  }
+  accessToken = data.access_token;
 }
