@@ -1,25 +1,26 @@
 import Link from "next/link";
+import { Logo } from "@/components/brand/brand";
+import { SignOutButton } from "./sign-out-button";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col">
-      <header className="sticky top-0 z-10 border-b border-zinc-200 bg-white/90 backdrop-blur dark:border-zinc-800 dark:bg-black/90">
-        <div className="mx-auto flex h-14 w-full max-w-2xl items-center justify-between px-4">
-          <Link href="/feed" className="text-lg font-semibold tracking-tight">
-            Horizon
+    <div className="flex flex-1 flex-col bg-navy-50">
+      <header className="sticky top-0 z-10 bg-navy">
+        <div className="mx-auto flex h-16 w-full max-w-[1180px] items-center justify-between gap-4 px-4 sm:px-8">
+          <Link href="/feed" aria-label="Horizon Social Network, your feed" className="press">
+            <Logo priority className="w-[120px] sm:w-[140px]" />
           </Link>
-          <nav className="flex items-center gap-4 text-sm font-medium">
-            <Link href="/feed" className="hover:underline">
+          <nav className="flex items-center gap-2 sm:gap-4">
+            <Link href="/feed" className="px-2 text-sm font-bold text-white underline-offset-4 hover:underline">
               Feed
             </Link>
-            {/* Plain link until there is a session to clear. */}
-            <Link href="/login" className="text-zinc-600 hover:underline dark:text-zinc-400">
-              Sign out
-            </Link>
+            <SignOutButton />
           </nav>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-6">{children}</main>
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
+        {children}
+      </main>
     </div>
   );
 }
