@@ -15,10 +15,13 @@ export function validateCredentials(email: string, password: string): string | n
   return null;
 }
 
-export const inputClass =
-  "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base text-zinc-900 outline-none focus:border-zinc-900 focus:ring-1 focus:ring-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:focus:border-zinc-100 dark:focus:ring-zinc-100";
+export const fieldInput =
+  "w-full min-h-12 rounded-xl border border-line bg-white px-3.5 text-base text-ink placeholder:text-ink-muted/60 transition-[border-color,box-shadow] duration-150 focus:border-navy focus:outline-none focus:ring-2 focus:ring-gold/60 aria-invalid:border-alert";
 
-export const labelClass = "flex flex-col gap-1 text-sm font-medium";
+export const fieldLabel = "mb-1.5 block text-sm font-semibold text-ink";
 
-export const buttonClass =
-  "w-full rounded-lg bg-zinc-900 px-4 py-2.5 text-base font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300";
+export const goldButton =
+  "press inline-flex min-h-12 w-full items-center justify-center rounded-full bg-gold px-7 text-base font-bold text-navy-950 shadow-[0_10px_24px_-12px_rgba(250,182,0,0.8)] hover:bg-gold-200 disabled:cursor-not-allowed disabled:opacity-60";
+
+export const formPanel =
+  "rounded-2xl bg-white p-6 shadow-[0_24px_60px_-28px_rgba(10,49,116,0.35)] ring-1 ring-line sm:p-8";

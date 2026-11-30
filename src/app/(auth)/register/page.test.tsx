@@ -18,13 +18,15 @@ function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
-function fillAndSubmit(fields: Record<string, string>, userType = "student") {
+const ROLE_LABELS = { student: "Student", teacher: "Teacher", staff: "Staff" } as const;
+
+function fillAndSubmit(fields: Record<string, string>, userType: keyof typeof ROLE_LABELS = "student") {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <RegisterPage />
     </QueryClientProvider>,
   );
-  fireEvent.change(screen.getByLabelText("I am a"), { target: { value: userType } });
+  fireEvent.click(screen.getByLabelText(ROLE_LABELS[userType]));
   for (const [label, value] of Object.entries(fields)) {
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
   }

@@ -3,18 +3,11 @@
 import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { AuthFrame } from "@/components/brand/auth-frame";
+import { ROLE_FIELD, RoleSwitch, USER_TYPES, type UserType } from "@/components/brand/roles";
 import { LoginError, register, RegisterError, type RegisterInput } from "@/lib/auth";
-import { buttonClass, inputClass, labelClass, validateCredentials } from "../validation";
-
-type UserType = "student" | "staff" | "teacher";
-
-// The one field that depends on the user type: its form name and label.
-const EXTRA_FIELD: Record<UserType, { name: string; label: string }> = {
-  student: { name: "major", label: "Major" },
-  staff: { name: "adminRole", label: "Admin role" },
-  teacher: { name: "speciality", label: "Speciality" },
-};
+import { fieldInput, fieldLabel, formPanel, goldButton, validateCredentials } from "../validation";
 
 // The body for the chosen type: only its own field is sent (the API refuses the others).
 function toRegisterInput(data: FormData, userType: UserType): RegisterInput {
@@ -52,9 +45,27 @@ function errorMessage(err: Error): string {
 
 export default function RegisterPage() {
   const router = useRouter();
+  const [first, setFirst] = useState("");
+  const [last, setLast] = useState("");
   const [userType, setUserType] = useState<UserType>("student");
+  const [field, setField] = useState("");
+  const [missing, setMissing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const extra = EXTRA_FIELD[userType];
+  const role = ROLE_FIELD[userType];
+
+  // Carry over what was typed on the landing card (/register?name=...&userType=...&major=...).
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const [given, ...family] = (params.get("name") ?? "").trim().split(/\s+/);
+    const type = params.get("userType") as UserType | null;
+    const chosen = type && USER_TYPES.includes(type) ? type : "student";
+    /* eslint-disable react-hooks/set-state-in-effect -- one-time read of the URL after hydration */
+    if (given) setFirst(given);
+    if (family.length) setLast(family.join(" "));
+    setUserType(chosen);
+    setField(params.get(ROLE_FIELD[chosen].name) ?? "");
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
 
   const signUp = useMutation({
     mutationFn: register,
@@ -65,83 +76,104 @@ export default function RegisterPage() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const input = toRegisterInput(data, userType);
+    const input = toRegisterInput(new FormData(event.currentTarget), userType);
 
-    const missing = [input.firstName, input.lastName, String(data.get(extra.name) ?? "").trim()].includes("");
-    const message = missing ? "Fill in every field." : validateCredentials(input.email, input.password);
+    const empty = [input.firstName, input.lastName, field.trim()].includes("");
+    setMissing(empty);
+    const message = empty ? "Fill in every field." : validateCredentials(input.email, input.password);
     setError(message);
     if (message) return;
 
     signUp.mutate(input);
   }
 
+  const invalid = (value: string) => (missing && !value.trim()) || undefined;
+
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <label className={labelClass}>
-          First name
-          <input name="firstName" autoComplete="given-name" required className={inputClass} />
+    <AuthFrame title="Join Horizon." width="max-w-[640px]">
+      <form onSubmit={handleSubmit} noValidate className={`${formPanel} flex flex-col gap-6`}>
+        <RoleSwitch value={userType} onChange={setUserType} idPrefix="register-role" legend="I am a" />
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <label className="block">
+            <span className={fieldLabel}>First name</span>
+            <input
+              name="firstName"
+              value={first}
+              onChange={(event) => setFirst(event.target.value)}
+              autoComplete="given-name"
+              required
+              aria-invalid={invalid(first)}
+              className={fieldInput}
+            />
+          </label>
+          <label className="block">
+            <span className={fieldLabel}>Last name</span>
+            <input
+              name="lastName"
+              value={last}
+              onChange={(event) => setLast(event.target.value)}
+              autoComplete="family-name"
+              required
+              aria-invalid={invalid(last)}
+              className={fieldInput}
+            />
+          </label>
+        </div>
+
+        <label key={role.name} className="block">
+          <span className={fieldLabel}>{role.label}</span>
+          <input
+            name={role.name}
+            value={field}
+            onChange={(event) => setField(event.target.value)}
+            placeholder={role.example}
+            required
+            aria-invalid={invalid(field)}
+            className={fieldInput}
+          />
         </label>
-        <label className={labelClass}>
-          Last name
-          <input name="lastName" autoComplete="family-name" required className={inputClass} />
-        </label>
-      </div>
-      <label className={labelClass}>
-        Email
-        <input name="email" type="email" autoComplete="email" required className={inputClass} />
-      </label>
-      <label className={labelClass}>
-        Password
-        <input
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          required
-          className={inputClass}
-        />
-      </label>
-      <label className={labelClass}>
-        I am a
-        <select
-          name="userType"
-          value={userType}
-          onChange={(event) => setUserType(event.target.value as UserType)}
-          className={inputClass}
-        >
-          <option value="student">Student</option>
-          <option value="staff">Staff</option>
-          <option value="teacher">Teacher</option>
-        </select>
-      </label>
-      {/* The key resets the input when the type changes, so a major never ends up sent as adminRole. */}
-      <label key={extra.name} className={labelClass}>
-        {extra.label}
-        <input name={extra.name} required className={inputClass} />
-      </label>
 
-      {error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-          {error}
-        </p>
-      )}
+        <div className="grid gap-5 border-t border-line pt-6 sm:grid-cols-2">
+          <label className="block">
+            <span className={fieldLabel}>Email</span>
+            <input name="email" type="email" autoComplete="email" required className={fieldInput} />
+          </label>
+          <div>
+            <label className="block">
+              <span className={fieldLabel}>Password</span>
+              <input
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                required
+                aria-describedby="password-hint"
+                className={fieldInput}
+              />
+            </label>
+            <p id="password-hint" className="mt-1.5 text-sm text-ink-muted">
+              At least 8 characters.
+            </p>
+          </div>
+        </div>
 
-      <button
-        type="submit"
-        disabled={signUp.isPending}
-        aria-busy={signUp.isPending}
-        className={`${buttonClass} disabled:cursor-not-allowed disabled:opacity-60`}
-      >
-        {signUp.isPending ? "Creating account…" : "Create account"}
-      </button>
+        {error && (
+          <p role="alert" className="rounded-xl bg-alert/8 px-4 py-3 text-sm font-semibold text-alert ring-1 ring-alert/25">
+            {error}
+          </p>
+        )}
 
-      <p className="text-center text-sm text-zinc-600 dark:text-zinc-400">
-        Already registered?{" "}
-        <Link href="/login" className="font-medium text-zinc-900 underline dark:text-zinc-100">
+        <button type="submit" disabled={signUp.isPending} aria-busy={signUp.isPending} className={goldButton}>
+          {signUp.isPending ? "Creating account…" : "Create account"}
+        </button>
+      </form>
+
+      <p className="mt-6 text-center text-ink-muted">
+        Already on Horizon?{" "}
+        <Link href="/login" className="font-bold text-navy underline">
           Sign in
         </Link>
       </p>
-    </form>
+    </AuthFrame>
   );
 }
