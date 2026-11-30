@@ -8,3 +8,5 @@ coverage/
 .DS_Store
 next-env.d.ts
 *.tsbuildinfo
+# Design tool working files (decision pages, screenshots)
+/.impeccable/
