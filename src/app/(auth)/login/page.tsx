@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { login, LoginError } from "@/lib/auth";
-import { buttonClass, inputClass, labelClass, validateCredentials } from "../validation";
+import { AuthFrame } from "@/components/brand/auth-frame";
+import { fieldInput, fieldLabel, formPanel, goldButton, validateCredentials } from "../validation";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -38,43 +39,34 @@ export default function LoginPage() {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-      <label className={labelClass}>
-        Email
-        <input name="email" type="email" autoComplete="email" required className={inputClass} />
-      </label>
-      <label className={labelClass}>
-        Password
-        <input
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          className={inputClass}
-        />
-      </label>
+    <AuthFrame title="Welcome back." width="max-w-[520px]">
+      <form onSubmit={handleSubmit} noValidate className={`${formPanel} flex flex-col gap-5`}>
+        <label className="block">
+          <span className={fieldLabel}>Email</span>
+          <input name="email" type="email" autoComplete="email" required className={fieldInput} />
+        </label>
+        <label className="block">
+          <span className={fieldLabel}>Password</span>
+          <input name="password" type="password" autoComplete="current-password" required className={fieldInput} />
+        </label>
 
-      {error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-          {error}
-        </p>
-      )}
+        {error && (
+          <p role="alert" className="rounded-xl bg-alert/8 px-4 py-3 text-sm font-semibold text-alert ring-1 ring-alert/25">
+            {error}
+          </p>
+        )}
 
-      <button
-        type="submit"
-        disabled={signIn.isPending}
-        aria-busy={signIn.isPending}
-        className={`${buttonClass} disabled:cursor-not-allowed disabled:opacity-60`}
-      >
-        {signIn.isPending ? "Signing in…" : "Sign in"}
-      </button>
+        <button type="submit" disabled={signIn.isPending} aria-busy={signIn.isPending} className={goldButton}>
+          {signIn.isPending ? "Signing in…" : "Sign in"}
+        </button>
+      </form>
 
-      <p className="text-center text-sm text-zinc-600 dark:text-zinc-400">
-        No account yet?{" "}
-        <Link href="/register" className="font-medium text-zinc-900 underline dark:text-zinc-100">
-          Create one
+      <p className="mt-6 text-center text-ink-muted">
+        New to Horizon?{" "}
+        <Link href="/register" className="font-bold text-navy underline">
+          Create an account
         </Link>
       </p>
-    </form>
+    </AuthFrame>
   );
 }
