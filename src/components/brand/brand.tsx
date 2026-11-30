@@ -28,13 +28,20 @@ export function SkyHeader({ children }: { children?: React.ReactNode }) {
   );
 }
 
+// Width of one character of Alfa Slab One, in em, rounded up (measured: 0.54 to 0.60).
+const SLAB_EM_PER_CHAR = 0.62;
+
 /**
  * One line of slab type cut along the horizon, as in the logo: gold above, the ground colour below.
  * Place it inside a `.horizon-band` so the cut lines up with the edge between sky and ground.
+ *
+ * It sizes itself to fill its column, never more: the parent must be a size container
+ * (Tailwind `@container`), and `maxSize` caps it on wide columns.
  */
 export function SplitHeading({
   text,
   as: Tag = "h1",
+  maxSize,
   className = "",
   above,
   below,
@@ -42,12 +49,18 @@ export function SplitHeading({
 }: {
   text: string;
   as?: "h1" | "h2";
+  maxSize: string;
   className?: string;
   above?: string;
   below?: string;
   sunrise?: boolean;
 }) {
-  const style = { ...(above && { "--above": above }), ...(below && { "--below": below }) } as CSSProperties;
+  const fit = `min(${maxSize}, calc(100cqi / ${(text.length * SLAB_EM_PER_CHAR).toFixed(2)}))`;
+  const style = {
+    fontSize: fit,
+    ...(above && { "--above": above }),
+    ...(below && { "--below": below }),
+  } as CSSProperties;
   return (
     <Tag className={`split-heading ${sunrise ? "sunrise" : ""} ${className}`} style={style}>
       <span className="sr-only">{text}</span>

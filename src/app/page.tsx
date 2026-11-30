@@ -30,8 +30,6 @@ const INSTITUTIONS = [
   "Horizon Training Institute",
 ];
 
-// One line across the content width: the text is about 11em wide in Alfa Slab One.
-const headingSize = "text-[clamp(2rem,calc((min(100vw,1180px)-4rem)/11.2),6.5rem)]";
 
 export default function LandingPage() {
   return (
@@ -61,8 +59,8 @@ export default function LandingPage() {
 
       {/* The horizon line: the headline sits on the edge between sky and ground, like the logo. */}
       <div className="horizon-band">
-        <div className="mx-auto w-full max-w-[1180px] overflow-hidden px-4 sm:px-8">
-          <SplitHeading text="Meet your campus." sunrise className={headingSize} />
+        <div className="@container mx-auto w-full max-w-[1180px] px-4 sm:px-8">
+          <SplitHeading text="Meet your campus." sunrise maxSize="6.5rem" />
         </div>
       </div>
 
@@ -130,8 +128,10 @@ export default function LandingPage() {
 
       {/* Close: the logo's colours, gold above white, on the navy sky. */}
       <section className="bg-navy text-white">
-        <div className="mx-auto w-full max-w-[1180px] overflow-hidden px-4 pt-20 sm:px-8 lg:pt-24">
-          <SplitHeading as="h2" text="Join Horizon." below="#ffffff" className={headingSize} />
+        <div className="mx-auto w-full max-w-[1180px] px-4 pt-20 sm:px-8 lg:pt-24">
+          <div className="@container">
+            <SplitHeading as="h2" text="Join Horizon." below="#ffffff" maxSize="6.5rem" />
+          </div>
           <div className="mt-10 flex flex-col gap-10 lg:flex-row lg:items-end lg:justify-between">
             <div className="flex flex-wrap items-center gap-4">
               <Link
