@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 import LoginPage from "./page";
 
 // The API client keeps a reference to fetch when it is created, so the mock must be in place
@@ -13,6 +13,19 @@ const fetchMock = vi.hoisted(() => {
 
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, "", "/");
+});
+
+function renderLogin() {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <LoginPage />
+    </QueryClientProvider>,
+  );
+}
 
 test("shows one error message when the API answers 401", async () => {
   fetchMock.mockResolvedValue(
@@ -39,4 +52,19 @@ test("shows one error message when the API answers 401", async () => {
   expect(request.headers.get("Content-Type")).toBe("application/x-www-form-urlencoded");
   expect(await request.text()).toBe("username=sara%40horizon.test&password=wrong-password");
   expect(replace).not.toHaveBeenCalled();
+});
+
+test("offers Google sign-in through the API", () => {
+  renderLogin();
+  const google = screen.getByRole("link", { name: "Continue with Google" });
+  expect(google.getAttribute("href")).toBe("http://localhost/api/auth/google/start");
+});
+
+test("explains why Google sign-in was refused", async () => {
+  window.history.replaceState(null, "", "/login?error=google_domain");
+  renderLogin();
+  expect(await screen.findByRole("alert")).toHaveProperty(
+    "textContent",
+    "Use your Horizon Google account (@horizon-tech.tn or @horizon-university.tn).",
+  );
 });
