@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { AuthFrame } from "@/components/brand/auth-frame";
+import { GoogleButton, OrDivider } from "@/components/brand/google-button";
 import { ROLE_FIELD, RoleSwitch, USER_TYPES, type UserType } from "@/components/brand/roles";
 import { LoginError, register, RegisterError, type RegisterInput } from "@/lib/auth";
 import { fieldInput, fieldLabel, formPanel, goldButton, validateCredentials } from "../validation";
@@ -92,6 +93,11 @@ export default function RegisterPage() {
   return (
     <AuthFrame title="Join Horizon." width="max-w-[640px]">
       <form onSubmit={handleSubmit} noValidate className={`${formPanel} flex flex-col gap-6`}>
+        <div className="flex flex-col gap-3">
+          <GoogleButton label="Sign up with Google" />
+          <p className="text-center text-sm text-ink-muted">With your @horizon-tech.tn or @horizon-university.tn account.</p>
+        </div>
+        <OrDivider />
         <RoleSwitch value={userType} onChange={setUserType} idPrefix="register-role" legend="I am a" />
 
         <div className="grid gap-5 sm:grid-cols-2">

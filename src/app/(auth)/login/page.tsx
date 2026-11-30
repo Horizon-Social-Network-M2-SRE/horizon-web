@@ -3,14 +3,22 @@
 import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-import { login, LoginError } from "@/lib/auth";
+import { useEffect, useState, type FormEvent } from "react";
+import { GOOGLE_ERRORS, login, LoginError } from "@/lib/auth";
 import { AuthFrame } from "@/components/brand/auth-frame";
+import { GoogleButton, OrDivider } from "@/components/brand/google-button";
 import { fieldInput, fieldLabel, formPanel, goldButton, validateCredentials } from "../validation";
 
 export default function LoginPage() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+
+  // Coming back from Google with a refusal (?error=google_...): say why.
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get("error");
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the URL after hydration
+    if (code && GOOGLE_ERRORS[code]) setError(GOOGLE_ERRORS[code]);
+  }, []);
 
   const signIn = useMutation({
     mutationFn: ({ email, password }: { email: string; password: string }) => login(email, password),
@@ -41,6 +49,8 @@ export default function LoginPage() {
   return (
     <AuthFrame title="Welcome back." width="max-w-[520px]">
       <form onSubmit={handleSubmit} noValidate className={`${formPanel} flex flex-col gap-5`}>
+        <GoogleButton />
+        <OrDivider />
         <label className="block">
           <span className={fieldLabel}>Email</span>
           <input name="email" type="email" autoComplete="email" required className={fieldInput} />
