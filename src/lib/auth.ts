@@ -130,6 +130,12 @@ export async function restoreSession(): Promise<boolean> {
   return accessToken !== null;
 }
 
+/** Whether the API has a Google client configured (the button is shown only then). */
+export async function googleEnabled(): Promise<boolean> {
+  const { data } = await api.GET("/auth/google");
+  return data?.enabled === true;
+}
+
 /** Full-page navigation target of "Continue with Google": the API sends the browser to Google. */
 export const googleStartUrl = `${baseUrl}/auth/google/start`;
 

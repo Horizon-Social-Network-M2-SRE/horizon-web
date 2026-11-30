@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { GOOGLE_ERRORS, login, LoginError } from "@/lib/auth";
 import { AuthFrame } from "@/components/brand/auth-frame";
-import { GoogleButton, OrDivider } from "@/components/brand/google-button";
+import { GoogleSignIn } from "@/components/brand/google-button";
 import { fieldInput, fieldLabel, formPanel, goldButton, validateCredentials } from "../validation";
 
 export default function LoginPage() {
@@ -49,8 +49,7 @@ export default function LoginPage() {
   return (
     <AuthFrame title="Welcome back." width="max-w-[520px]">
       <form onSubmit={handleSubmit} noValidate className={`${formPanel} flex flex-col gap-5`}>
-        <GoogleButton />
-        <OrDivider />
+        <GoogleSignIn />
         <label className="block">
           <span className={fieldLabel}>Email</span>
           <input name="email" type="email" autoComplete="email" required className={fieldInput} />

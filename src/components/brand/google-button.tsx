@@ -1,4 +1,7 @@
-import { googleStartUrl } from "@/lib/auth";
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { googleEnabled, googleStartUrl } from "@/lib/auth";
 
 /**
  * "Continue with Google": a plain link, because the API answers with a redirect to Google
@@ -29,5 +32,23 @@ export function OrDivider() {
       or with your email
       <span className="h-px flex-1 bg-line" />
     </div>
+  );
+}
+
+/**
+ * The Google button and the "or" rule, only when the API has Google sign-in configured: without
+ * a client nothing is shown, rather than a button that can only fail.
+ */
+export function GoogleSignIn({ label, note }: { label?: string; note?: string }) {
+  const enabled = useQuery({ queryKey: ["google-enabled"], queryFn: googleEnabled, staleTime: Infinity, retry: false });
+  if (!enabled.data) return null;
+  return (
+    <>
+      <div className="flex flex-col gap-3">
+        <GoogleButton label={label} />
+        {note && <p className="text-center text-sm text-ink-muted">{note}</p>}
+      </div>
+      <OrDivider />
+    </>
   );
 }
