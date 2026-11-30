@@ -1,30 +1,35 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Alfa_Slab_One, Figtree } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+// Heavy slab, the closest open face to the letters of the Horizon logo: headlines only.
+const slab = Alfa_Slab_One({
+  variable: "--font-slab",
+  subsets: ["latin", "latin-ext"],
+  weight: "400",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+// Reading and interface text.
+const figtree = Figtree({
+  variable: "--font-figtree",
+  subsets: ["latin", "latin-ext"],
 });
 
 export const metadata: Metadata = {
-  title: "Horizon",
-  description: "Horizon social network",
+  title: { default: "Horizon Social Network", template: "%s | Horizon" },
+  description:
+    "Horizon University's own social network: find students, teachers and staff by major, speciality or office, connect, and follow your campus in a live feed.",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0a3174",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">
+    <html lang="en" className={`${slab.variable} ${figtree.variable} h-full`}>
+      <body className="flex min-h-full flex-col">
         <Providers>{children}</Providers>
       </body>
     </html>

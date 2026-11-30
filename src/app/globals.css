@@ -1,26 +1,161 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Horizon University palette, from the logo: navy sky, gold above the horizon line, white below.
+   Gold is for the primary action and the sun line only. */
+@theme {
+  --color-navy-950: #051434;
+  --color-navy-900: #07215a;
+  --color-navy: #0a3174;
+  --color-navy-700: #1b4594;
+  --color-navy-300: #a7bbe2;
+  --color-navy-100: #e2e8f5;
+  --color-navy-50: #f4f6fb;
+  --color-gold: #fab600;
+  --color-gold-200: #ffe08a;
+  --color-gold-50: #fff7df;
+  --color-gold-700: #8a6300;
+  --color-ink: #0b1b3a;
+  --color-ink-muted: #46557a;
+  --color-line: #dfe5f1;
+  --color-alert: #b42318;
+
+  --font-display: var(--font-slab), ui-serif, Georgia, serif;
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+@layer base {
+  html {
+    background: var(--color-navy);
+    color-scheme: light;
+    scrollbar-color: var(--color-navy-300) var(--color-navy-50);
+  }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  body {
+    background: var(--color-navy-50);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: var(--color-gold);
+    color: var(--color-navy-950);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 3px;
+  }
+
+  input,
+  textarea {
+    caret-color: var(--color-navy);
+  }
+
+  a {
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/*
+ * The horizon split, from the logo: one line of slab type cut along a horizontal line,
+ * gold above, the ground colour below, with a thin gap between the halves.
+ * The band behind it is navy above the same line and the ground colour below it,
+ * so the headline sits exactly on the horizon between two sections.
+ */
+.horizon-band {
+  --cut: 56%;
+  background: linear-gradient(to bottom, var(--sky, var(--color-navy)) var(--cut), var(--ground, var(--color-navy-50)) var(--cut));
+}
+
+.split-heading {
+  --cut: 56%;
+  --gap: 0.035em;
+  position: relative;
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.split-heading > .split-top,
+.split-heading > .split-bottom {
+  display: block;
+}
+.split-heading > .split-top {
+  color: var(--above, var(--color-gold));
+  clip-path: inset(0 0 calc(100% - var(--cut) + var(--gap)) 0);
+}
+.split-heading > .split-bottom {
+  position: absolute;
+  inset: 0;
+  color: var(--below, var(--color-navy));
+  clip-path: inset(calc(var(--cut) + var(--gap)) 0 0 0);
+}
+
+/* Sunrise: the upper half rises out of the horizon line, the lower half settles under it. Once, on load. */
+@keyframes rise-top {
+  from {
+    clip-path: inset(var(--cut) 0 calc(100% - var(--cut) + var(--gap)) 0);
+    transform: translateY(18%);
+  }
+}
+@keyframes rise-bottom {
+  from {
+    clip-path: inset(calc(var(--cut) + var(--gap)) 0 100% 0);
+    transform: translateY(-10%);
+  }
+}
+.sunrise > .split-top {
+  animation: rise-top 1000ms var(--ease-out) 120ms both;
+}
+.sunrise > .split-bottom {
+  animation: rise-bottom 1000ms var(--ease-out) 120ms both;
+}
+
+/* A post arriving in the feed: it slides in under the line and its row glows gold, then settles. */
+@keyframes post-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+    background-color: var(--color-gold-50);
+  }
+  40% {
+    opacity: 1;
+    transform: none;
+    background-color: var(--color-gold-50);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.post-in {
+  animation: post-in 1600ms var(--ease-out) both;
+}
+
+/* Pressable things answer the press. */
+.press {
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+.press:active {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sunrise > .split-top,
+  .sunrise > .split-bottom,
+  .post-in {
+    animation: none;
+  }
+  .press:active {
+    transform: none;
+  }
 }
