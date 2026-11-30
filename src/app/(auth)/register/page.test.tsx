@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { json, mockApi } from "@/test/api-mock";
 import RegisterPage from "./page";
 
 // The API client keeps a reference to fetch when it is created, so the mock must be in place
@@ -14,9 +15,6 @@ const fetchMock = vi.hoisted(() => {
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 
-function json(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-}
 
 const ROLE_LABELS = { student: "Student", teacher: "Teacher", staff: "Staff" } as const;
 
@@ -40,23 +38,27 @@ const SARA = {
   Password: "demo pass 123",
 };
 
+let api: ReturnType<typeof mockApi>;
+
 beforeEach(() => {
   fetchMock.mockReset();
   replace.mockReset();
+  api = mockApi(fetchMock);
 });
 
 // Vitest runs without globals here, so Testing Library does not unmount between tests by itself.
 afterEach(cleanup);
 
 test("creates the account, signs in and opens the feed", async () => {
-  fetchMock
-    .mockResolvedValueOnce(json(201, { id: "6b0cb083ef5fdff7cd36a482", userType: "student" }))
-    .mockResolvedValueOnce(json(200, { access_token: "token", token_type: "bearer", expires_in: 900 }));
+  api.next(
+    json(201, { id: "6b0cb083ef5fdff7cd36a482", userType: "student" }),
+    json(200, { access_token: "token", token_type: "bearer", expires_in: 900 }),
+  );
 
   fillAndSubmit({ ...SARA, Major: "SRE" });
 
   await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/feed"));
-  const [registerRequest, loginRequest] = fetchMock.mock.calls.map((call) => call[0] as Request);
+  const [registerRequest, loginRequest] = api.calls();
   expect(registerRequest.url).toBe("http://localhost/api/auth/register");
   expect(await registerRequest.json()).toEqual({
     firstName: "Sara",
@@ -72,18 +74,18 @@ test("creates the account, signs in and opens the feed", async () => {
 });
 
 test("sends only the field of the chosen user type", async () => {
-  fetchMock.mockResolvedValueOnce(json(409, { detail: "Email already registered" }));
+  api.next(json(409, { detail: "Email already registered" }));
 
   fillAndSubmit({ ...SARA, "Admin role": "Registrar" }, "staff");
 
   await screen.findByRole("alert");
-  const body = await (fetchMock.mock.calls[0][0] as Request).json();
+  const body = await api.calls()[0].json();
   expect(body).toMatchObject({ userType: "staff", adminRole: "Registrar" });
   expect(body).not.toHaveProperty("major");
 });
 
 test("says when the email is already registered", async () => {
-  fetchMock.mockResolvedValueOnce(json(409, { detail: "Email already registered" }));
+  api.next(json(409, { detail: "Email already registered" }));
 
   fillAndSubmit({ ...SARA, Major: "SRE" });
 
@@ -91,13 +93,13 @@ test("says when the email is already registered", async () => {
     "textContent",
     "An account with this email already exists.",
   );
-  expect(fetchMock).toHaveBeenCalledTimes(1); // no sign-in attempt
+  expect(api.calls()).toHaveLength(1); // no sign-in attempt
   expect(replace).not.toHaveBeenCalled();
 });
 
 test("shows the server's message when a field is refused", async () => {
   const msg = "value is not a valid email address: The part after the @-sign is a special-use or reserved name";
-  fetchMock.mockResolvedValueOnce(json(422, { detail: [{ loc: ["body", "student", "email"], msg, type: "value_error" }] }));
+  api.next(json(422, { detail: [{ loc: ["body", "student", "email"], msg, type: "value_error" }] }));
 
   fillAndSubmit({ ...SARA, Email: "sara@horizon.test", Major: "SRE" });
 
@@ -109,5 +111,5 @@ test("does not call the API when a field is empty", async () => {
   fillAndSubmit(SARA); // no major
 
   expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Fill in every field.");
-  expect(fetchMock).not.toHaveBeenCalled();
+  expect(api.calls()).toHaveLength(0);
 });
