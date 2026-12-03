@@ -35,6 +35,12 @@ Gold is never decoration: one gold action per view.
 - Icons (`icons.tsx`): heart, comment, share, search, check, plus; 24px grid, 1.8 stroke, drawn for this app.
 - Posts are rows separated by a 1px `line` rule inside one white panel, not a grid of cards. Panels: 16px radius, `line` ring, long soft navy shadow.
 
+## Navigation and shared components (signed-in pages)
+
+- One list, `src/app/(app)/nav-items.ts`: a page is added when its route exists, and only then.
+- Phone: a tab bar at the bottom (`TabBar`, tabs 56px tall, current page gold and `aria-current="page"`, safe-area padding). From the `sm` breakpoint up the same links sit in the header (`HeaderNav`). With a single page there is no bar and the header link stays visible.
+- `src/components/ui/`: `Panel` (white panel, 16px radius, `line` ring, long navy shadow), `PageHeading` (the page's one h1), `EmptyState` (title plus one line), `PersonRow` (avatar, name, type and detail, action slot; the list row for search and connection requests). New signed-in pages are built from these.
+
 ## Motion
 
 - Sunrise, once per page: the split headline's upper half rises out of the horizon line and the lower half settles under it (1000ms, `cubic-bezier(0.23, 1, 0.32, 1)`).
