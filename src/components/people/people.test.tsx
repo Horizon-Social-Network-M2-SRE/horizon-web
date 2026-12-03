@@ -1,0 +1,98 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { PersonRow } from "@/components/ui/person-row";
+import { ConnectButton } from "./connect-button";
+import { PeopleList } from "./people-list";
+import { SearchField } from "./search-field";
+
+afterEach(cleanup);
+
+test("the search field reports typing and submits, on Enter or on the button", () => {
+  const onSubmit = vi.fn();
+  const onChange = vi.fn();
+  render(<SearchField value="sara" onChange={onChange} onSubmit={onSubmit} />);
+
+  fireEvent.change(screen.getByLabelText("Search people by name"), { target: { value: "sarah" } });
+  expect(onChange).toHaveBeenCalledWith("sarah");
+
+  fireEvent.submit(screen.getByRole("search"));
+  fireEvent.click(screen.getByRole("button", { name: "Search" }));
+  expect(onSubmit).toHaveBeenCalled();
+});
+
+test("the search button is disabled while a search runs", () => {
+  render(<SearchField value="" onChange={() => {}} onSubmit={() => {}} busy />);
+  expect((screen.getByRole("button", { name: "Searching…" }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+test("Connect asks to connect, and says who it is about", () => {
+  const onConnect = vi.fn();
+  render(<ConnectButton state="idle" name="Sara Ben Ali" onConnect={onConnect} />);
+  fireEvent.click(screen.getByRole("button", { name: "Connect with Sara Ben Ali" }));
+  expect(onConnect).toHaveBeenCalledTimes(1);
+});
+
+test("while sending, the button cannot be pressed again", () => {
+  render(<ConnectButton state="sending" name="Sara Ben Ali" onConnect={() => {}} />);
+  const button = screen.getByRole("button") as HTMLButtonElement;
+  expect(button.disabled).toBe(true);
+  expect(button.textContent).toBe("Sending…");
+});
+
+test("pending and connected are statuses, not buttons", () => {
+  const { rerender } = render(<ConnectButton state="pending" name="Sara Ben Ali" onConnect={() => {}} />);
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.getByRole("status").textContent).toBe("Request sent to Sara Ben Ali");
+
+  rerender(<ConnectButton state="connected" name="Sara Ben Ali" onConnect={() => {}} />);
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.getByRole("status").textContent).toBe("Connected with Sara Ben Ali");
+});
+
+test("after a failure the button offers a retry", () => {
+  const onConnect = vi.fn();
+  render(<ConnectButton state="error" name="Sara Ben Ali" onConnect={onConnect} />);
+  const retry = screen.getByRole("button", { name: "Try again: connect with Sara Ben Ali" });
+  expect(retry.textContent).toBe("Retry");
+  fireEvent.click(retry);
+  expect(onConnect).toHaveBeenCalledTimes(1);
+});
+
+test("the list says it is loading", () => {
+  render(<PeopleList status="loading" emptyTitle="No one" emptyText="x" />);
+  expect(screen.getByRole("status").getAttribute("aria-busy")).toBe("true");
+});
+
+test("the list shows an error with a retry", () => {
+  const onRetry = vi.fn();
+  render(<PeopleList status="error" emptyTitle="No one" emptyText="x" onRetry={onRetry} />);
+  expect(screen.getByRole("alert").textContent).toBe("We could not load this list.");
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(onRetry).toHaveBeenCalledTimes(1);
+});
+
+test("an empty list says what will appear", () => {
+  render(<PeopleList status="empty" emptyTitle="No one found." emptyText="Try another name." />);
+  expect(screen.getByText("No one found.")).toBeTruthy();
+  expect(screen.getByText("Try another name.")).toBeTruthy();
+});
+
+test("a ready list shows its rows, and Show more only while there is another page", () => {
+  const onShowMore = vi.fn();
+  const rows = <PersonRow name="Sara Ben Ali" type="teacher" detail="Software Engineering" />;
+  const { rerender } = render(
+    <PeopleList status="ready" emptyTitle="a" emptyText="b" hasMore onShowMore={onShowMore}>
+      {rows}
+    </PeopleList>,
+  );
+  expect(screen.getByText("Sara Ben Ali")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+  expect(onShowMore).toHaveBeenCalledTimes(1);
+
+  rerender(
+    <PeopleList status="ready" emptyTitle="a" emptyText="b">
+      {rows}
+    </PeopleList>,
+  );
+  expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+});
