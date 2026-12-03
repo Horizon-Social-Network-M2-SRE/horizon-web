@@ -60,3 +60,13 @@ export function PlusIcon({ className = "" }: IconProps) {
     </svg>
   );
 }
+
+export function FeedIcon({ className = "" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M4 11.5 12 5l8 6.5" />
+      <path d="M6 10.5V19h12v-8.5" />
+      <path d="M10 19v-5h4v5" />
+    </svg>
+  );
+}
