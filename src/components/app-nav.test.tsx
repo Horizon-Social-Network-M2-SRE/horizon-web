@@ -1,0 +1,53 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import type { NavItem } from "@/app/(app)/nav-items";
+import { HeaderNav, TabBar } from "./app-nav";
+
+const pathname = vi.hoisted(() => ({ current: "/feed" }));
+vi.mock("next/navigation", () => ({ usePathname: () => pathname.current }));
+
+const Icon = () => <svg aria-hidden="true" />;
+const three: NavItem[] = [
+  { href: "/feed", label: "Feed", icon: Icon },
+  { href: "/people", label: "People", icon: Icon },
+  { href: "/profile", label: "Profile", icon: Icon },
+];
+
+afterEach(() => {
+  cleanup();
+  pathname.current = "/feed";
+});
+
+test("the tab bar marks the current page and links every page", () => {
+  pathname.current = "/people/requests";
+  render(<TabBar items={three} />);
+  const bar = within(screen.getByRole("navigation", { name: "Main" }));
+
+  expect(bar.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/feed", "/people", "/profile"]);
+  expect(bar.getByRole("link", { name: "People" }).getAttribute("aria-current")).toBe("page");
+  expect(bar.getByRole("link", { name: "Feed" }).getAttribute("aria-current")).toBeNull();
+});
+
+test("a tab is at least 44px tall", () => {
+  render(<TabBar items={three} />);
+  for (const link of screen.getAllByRole("link")) expect(link.className).toContain("min-h-14");
+});
+
+test("no tab bar is drawn for a single page", () => {
+  const { container } = render(<TabBar items={three.slice(0, 1)} />);
+  expect(container.firstChild).toBeNull();
+});
+
+test("the header links mark the current page", () => {
+  render(<HeaderNav items={three} />);
+  expect(screen.getByRole("link", { name: "Feed" }).getAttribute("aria-current")).toBe("page");
+  expect(screen.getByRole("link", { name: "Profile" }).getAttribute("aria-current")).toBeNull();
+});
+
+test("the header links hide on a phone when the tab bar takes over, and stay when there is none", () => {
+  const { rerender } = render(<HeaderNav items={three} />);
+  expect(screen.getByRole("navigation", { name: "Main" }).className).toContain("hidden sm:flex");
+
+  rerender(<HeaderNav items={three.slice(0, 1)} />);
+  expect(screen.getByRole("navigation", { name: "Main" }).className).not.toContain("hidden");
+});
