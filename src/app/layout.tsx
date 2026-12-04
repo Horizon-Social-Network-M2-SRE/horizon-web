@@ -24,6 +24,9 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#0a3174",
+  // Without viewport-fit=cover, iOS reports 0 for env(safe-area-inset-bottom): the tab bar would
+  // sit on the home indicator.
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
