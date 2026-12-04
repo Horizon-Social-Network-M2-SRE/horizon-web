@@ -34,7 +34,7 @@ export function HeaderNav({ items = NAV_ITEMS }: { items?: NavItem[] }) {
 }
 
 /**
- * The tab bar at the bottom of a phone screen, within thumb reach. Tabs are 44px tall or more.
+ * The tab bar at the bottom of a phone screen, within thumb reach. Tabs are 56px tall (`min-h-14`), above the 44px minimum touch target.
  * With a single page there is nothing to switch between, so no bar is drawn.
  *
  * Both read the list themselves: the icons are functions, which a server layout cannot pass to a client component.

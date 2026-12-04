@@ -28,7 +28,7 @@ test("the tab bar marks the current page and links every page", () => {
   expect(bar.getByRole("link", { name: "Feed" }).getAttribute("aria-current")).toBeNull();
 });
 
-test("a tab is at least 44px tall", () => {
+test("tabs use min-h-14 (56px), above the 44px minimum touch target", () => {
   render(<TabBar items={three} />);
   for (const link of screen.getAllByRole("link")) expect(link.className).toContain("min-h-14");
 });
