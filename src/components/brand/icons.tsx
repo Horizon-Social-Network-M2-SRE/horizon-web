@@ -61,6 +61,15 @@ export function PlusIcon({ className = "" }: IconProps) {
   );
 }
 
+export function ProfileIcon({ className = "" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <circle cx="12" cy="8.5" r="3.5" />
+      <path d="M5 19.5c.8-3.4 3.6-5.5 7-5.5s6.2 2.1 7 5.5" />
+    </svg>
+  );
+}
+
 export function FeedIcon({ className = "" }: IconProps) {
   return (
     <svg {...base} className={className}>
