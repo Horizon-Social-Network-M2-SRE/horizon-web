@@ -1,0 +1,123 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { components } from "@/lib/api/schema";
+import { login } from "@/lib/auth";
+import { json, mockApi } from "@/test/api-mock";
+import ProfilePage from "./page";
+
+// The API client keeps a reference to fetch when it is created: the mock must exist first.
+const fetchMock = vi.hoisted(() => {
+  const mock = vi.fn<typeof fetch>();
+  globalThis.fetch = mock;
+  return mock;
+});
+
+// Fixtures typed with the generated schemas: a field renamed in the contract breaks these tests.
+const student: components["schemas"]["StudentMe"] = {
+  id: "u1",
+  firstName: "Sara",
+  lastName: "Demo",
+  email: "sara.demo@horizon.example",
+  userType: "student",
+  major: "Computer Science",
+};
+const staff: components["schemas"]["StaffMe"] = {
+  id: "u2",
+  firstName: "Omar",
+  lastName: "Trabelsi",
+  email: "omar.demo@horizon.example",
+  userType: "staff",
+  adminRole: "Registrar's office",
+};
+const teacher: components["schemas"]["TeacherMe"] = {
+  id: "u3",
+  firstName: "Lina",
+  lastName: "Haddad",
+  email: "lina.demo@horizon.example",
+  userType: "teacher",
+  speciality: "DevOps",
+};
+
+// A block body: mockReset() returns the mock, and a function returned from beforeEach runs as a cleanup.
+beforeEach(() => {
+  fetchMock.mockReset();
+});
+afterEach(cleanup);
+
+function renderProfile() {
+  // No automatic retries in tests: an error shows at once.
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <ProfilePage />
+    </QueryClientProvider>,
+  );
+}
+
+test("shows a loading state until the profile arrives", async () => {
+  let answer!: (response: Response) => void;
+  fetchMock.mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)));
+  renderProfile();
+
+  expect(screen.getByRole("status").textContent).toBe("Loading your profile…");
+
+  answer(json(200, student));
+  expect(await screen.findByText("Sara Demo")).toBeTruthy();
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+test("shows an error at once (no automatic retry), and Try again loads the profile", async () => {
+  const api = mockApi(fetchMock);
+  // What the backend answers today: the route exists in the contract but is not implemented.
+  api.next(json(501, { detail: "Not implemented yet" }), json(200, student));
+  renderProfile();
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("Your profile could not be loaded.");
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+  expect(await screen.findByText("Sara Demo")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(api.calls()).toHaveLength(2);
+});
+
+test("a student sees name, type and major", async () => {
+  mockApi(fetchMock).next(json(200, student));
+  renderProfile();
+
+  expect(await screen.findByText("Sara Demo")).toBeTruthy();
+  expect(screen.getByText("Student")).toBeTruthy();
+  expect(screen.getByText("Major").nextElementSibling?.textContent).toBe("Computer Science");
+});
+
+test("a staff member sees name, type and admin role", async () => {
+  mockApi(fetchMock).next(json(200, staff));
+  renderProfile();
+
+  expect(await screen.findByText("Omar Trabelsi")).toBeTruthy();
+  expect(screen.getByText("Staff")).toBeTruthy();
+  expect(screen.getByText("Admin role").nextElementSibling?.textContent).toBe("Registrar's office");
+});
+
+test("a teacher sees name, type and speciality", async () => {
+  mockApi(fetchMock).next(json(200, teacher));
+  renderProfile();
+
+  expect(await screen.findByText("Lina Haddad")).toBeTruthy();
+  expect(screen.getByText("Teacher")).toBeTruthy();
+  expect(screen.getByText("Speciality").nextElementSibling?.textContent).toBe("DevOps");
+});
+
+test("asks GET /users/me with the session's access token", async () => {
+  const api = mockApi(fetchMock);
+  api.next(json(200, { access_token: "token-123", token_type: "bearer", expires_in: 900 }), json(200, student));
+  await login("sara.demo@horizon.example", "Demo-pass-123");
+  renderProfile();
+
+  expect(await screen.findByText("Sara Demo")).toBeTruthy();
+  const request = api.calls()[1];
+  expect(request.method).toBe("GET");
+  expect(request.url).toBe("http://localhost/api/users/me");
+  expect(request.headers.get("Authorization")).toBe("Bearer token-123");
+});
