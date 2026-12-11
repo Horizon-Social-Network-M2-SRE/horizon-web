@@ -170,12 +170,32 @@
               }
             }
           },
+          "401": {
+            "description": "Incorrect email or password",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -201,6 +221,26 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Refresh cookie missing, unknown, already used or expired: sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -211,11 +251,21 @@
           "auth"
         ],
         "summary": "Logout",
-        "description": "End the session: its refresh token stops working and its access tokens are refused.\n\nThe session is found from the access token, or, only when that is missing or no longer\nvalid, from the refresh token cookie (a user coming back after 15 minutes can still sign out).\nAlways clears the cookie and answers 204, so signing out twice is harmless.",
+        "description": "End the session: its refresh token stops working and its access tokens are refused.\n\nThe session is found from the access token, or, only when that is missing or no longer\nvalid, from the refresh token cookie (a user coming back after 15 minutes can still sign out).\nClears the cookie and answers 204, so signing out twice is harmless: never a 401.\n\nIf Redis is down the session cannot be ended: 503 with Retry-After, and the cookie is kept,\nso the retry can still find and end the session. A 204 would tell the user they are signed\nout while their refresh token works again as soon as Redis is back.",
         "operationId": "logout_auth_logout_post",
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -231,6 +281,7 @@
           "auth"
         ],
         "summary": "Me",
+        "description": "The id of the signed-in account. 401 when the access token is missing, invalid, expired\nor signed out; 503 when the session cannot be checked (Redis down).",
         "operationId": "me_auth_me_get",
         "responses": {
           "200": {
@@ -239,6 +290,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -391,6 +462,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       },
@@ -470,6 +551,16 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -514,6 +605,113 @@
           },
           "401": {
             "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The account no longer exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Update Me",
+        "description": "Edit the signed-in user's profile. Only the fields sent change; returns the updated account.",
+        "operationId": "update_me_users_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/StudentMe"
+                    },
+                    {
+                      "$ref": "#/components/schemas/StaffMe"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TeacherMe"
+                    }
+                  ],
+                  "title": "Response Update Me Users Me Patch",
+                  "discriminator": {
+                    "propertyName": "userType",
+                    "mapping": {
+                      "student": "#/components/schemas/StudentMe",
+                      "staff": "#/components/schemas/StaffMe",
+                      "teacher": "#/components/schemas/TeacherMe"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The account no longer exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid field, email or userType sent, or the type-specific field of another type"
+          },
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
             "content": {
               "application/json": {
                 "schema": {
@@ -614,6 +812,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -762,6 +970,112 @@
           "id"
         ],
         "title": "Me"
+      },
+      "ProfileUpdate": {
+        "properties": {
+          "firstName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firstname"
+          },
+          "lastName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastname"
+          },
+          "bio": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bio"
+          },
+          "avatarUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048,
+                "examples": [
+                  "https://example.com/avatar.png"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatarurl"
+          },
+          "major": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Major"
+          },
+          "adminRole": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adminrole"
+          },
+          "speciality": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speciality"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ProfileUpdate",
+        "description": "Body of ``PATCH /users/me``: only the fields sent change.\n\n``email`` and ``userType`` cannot be changed (any unknown field is a 422). Only the\ntype-specific field of the caller's own type is accepted (checked against the account).\n``bio`` and ``avatarUrl`` sent as ``null`` are removed; the other fields cannot be null.",
+        "examples": [
+          {
+            "bio": "Final-year student, into SRE",
+            "major": "Software Engineering"
+          }
+        ]
       },
       "StaffGoogleSignup": {
         "properties": {
@@ -960,7 +1274,10 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 2048
+                "maxLength": 2048,
+                "examples": [
+                  "https://example.com/avatar.png"
+                ]
               },
               {
                 "type": "null"
@@ -1195,7 +1512,10 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 2048
+                "maxLength": 2048,
+                "examples": [
+                  "https://example.com/avatar.png"
+                ]
               },
               {
                 "type": "null"
@@ -1430,7 +1750,10 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 2048
+                "maxLength": 2048,
+                "examples": [
+                  "https://example.com/avatar.png"
+                ]
               },
               {
                 "type": "null"

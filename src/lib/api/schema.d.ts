@@ -121,7 +121,11 @@ export interface paths {
          *
          *     The session is found from the access token, or, only when that is missing or no longer
          *     valid, from the refresh token cookie (a user coming back after 15 minutes can still sign out).
-         *     Always clears the cookie and answers 204, so signing out twice is harmless.
+         *     Clears the cookie and answers 204, so signing out twice is harmless: never a 401.
+         *
+         *     If Redis is down the session cannot be ended: 503 with Retry-After, and the cookie is kept,
+         *     so the retry can still find and end the session. A 204 would tell the user they are signed
+         *     out while their refresh token works again as soon as Redis is back.
          */
         post: operations["logout_auth_logout_post"];
         delete?: never;
@@ -137,7 +141,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Me */
+        /**
+         * Me
+         * @description The id of the signed-in account. 401 when the access token is missing, invalid, expired
+         *     or signed out; 503 when the session cannot be checked (Redis down).
+         */
         get: operations["me_auth_me_get"];
         put?: never;
         post?: never;
@@ -248,7 +256,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update Me
+         * @description Edit the signed-in user's profile. Only the fields sent change; returns the updated account.
+         */
+        patch: operations["update_me_users_me_patch"];
         trace?: never;
     };
     "/users/{user_id}": {
@@ -336,6 +348,34 @@ export interface components {
         Me: {
             /** Id */
             id: string;
+        };
+        /**
+         * ProfileUpdate
+         * @description Body of ``PATCH /users/me``: only the fields sent change.
+         *
+         *     ``email`` and ``userType`` cannot be changed (any unknown field is a 422). Only the
+         *     type-specific field of the caller's own type is accepted (checked against the account).
+         *     ``bio`` and ``avatarUrl`` sent as ``null`` are removed; the other fields cannot be null.
+         * @example {
+         *       "bio": "Final-year student, into SRE",
+         *       "major": "Software Engineering"
+         *     }
+         */
+        ProfileUpdate: {
+            /** Firstname */
+            firstName?: string | null;
+            /** Lastname */
+            lastName?: string | null;
+            /** Bio */
+            bio?: string | null;
+            /** Avatarurl */
+            avatarUrl?: string | null;
+            /** Major */
+            major?: string | null;
+            /** Adminrole */
+            adminRole?: string | null;
+            /** Speciality */
+            speciality?: string | null;
         };
         /** StaffGoogleSignup */
         StaffGoogleSignup: {
@@ -753,6 +793,15 @@ export interface operations {
                     "application/json": components["schemas"]["TokenResponse"];
                 };
             };
+            /** @description Incorrect email or password */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -760,6 +809,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -782,6 +840,24 @@ export interface operations {
                     "application/json": components["schemas"]["TokenResponse"];
                 };
             };
+            /** @description Refresh cookie missing, unknown, already used or expired: sign in again */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     logout_auth_logout_post: {
@@ -799,6 +875,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
             };
         };
     };
@@ -818,6 +903,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -918,6 +1021,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     google_signup_auth_google_signup_post: {
@@ -969,6 +1081,15 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     read_me_users_me_get: {
@@ -991,6 +1112,82 @@ export interface operations {
             };
             /** @description Missing or invalid token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The account no longer exists */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_me_users_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudentMe"] | components["schemas"]["StaffMe"] | components["schemas"]["TeacherMe"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The account no longer exists */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid field, email or userType sent, or the type-specific field of another type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1045,6 +1242,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
