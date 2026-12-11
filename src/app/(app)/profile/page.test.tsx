@@ -147,3 +147,21 @@ test("the loaded profile links to the edit page", async () => {
   const link = await screen.findByRole("link", { name: "Edit profile" });
   expect(link.getAttribute("href")).toBe("/profile/edit");
 });
+
+test("a profile with a bio shows it, line breaks kept", async () => {
+  mockApi(fetchMock).next(json(200, { ...student, bio: "Final-year student.\nInto SRE." }));
+  renderProfile();
+
+  expect(await screen.findByText("Sara Demo")).toBeTruthy();
+  const bio = screen.getByText("Bio").nextElementSibling;
+  expect(bio?.textContent).toBe("Final-year student.\nInto SRE.");
+  expect(bio?.className).toContain("whitespace-pre-line");
+});
+
+test("a profile without a bio shows no Bio label", async () => {
+  mockApi(fetchMock).next(json(200, student));
+  renderProfile();
+
+  expect(await screen.findByText("Sara Demo")).toBeTruthy();
+  expect(screen.queryByText("Bio")).toBeNull();
+});

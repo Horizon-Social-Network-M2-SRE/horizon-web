@@ -52,9 +52,18 @@ export default function ProfilePage() {
                 <p className="text-ink-muted">{ROLE_LABEL[me.data.userType]}</p>
               </div>
             </div>
-            <dl className="mt-6 border-t border-line pt-6">
-              <dt className="text-sm font-semibold text-ink-muted">{ROLE_FIELD[me.data.userType].label}</dt>
-              <dd className="mt-1 text-lg text-ink">{typeField(me.data)}</dd>
+            <dl className="mt-6 flex flex-col gap-5 border-t border-line pt-6">
+              {/* Optional: shown only when the user wrote one. avatarUrl is not shown as an image (external URL). */}
+              {me.data.bio?.trim() && (
+                <div>
+                  <dt className="text-sm font-semibold text-ink-muted">Bio</dt>
+                  <dd className="mt-1 whitespace-pre-line text-ink">{me.data.bio}</dd>
+                </div>
+              )}
+              <div>
+                <dt className="text-sm font-semibold text-ink-muted">{ROLE_FIELD[me.data.userType].label}</dt>
+                <dd className="mt-1 text-lg text-ink">{typeField(me.data)}</dd>
+              </div>
             </dl>
             <Link
               href="/profile/edit"
