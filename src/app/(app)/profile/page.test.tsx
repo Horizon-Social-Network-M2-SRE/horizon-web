@@ -121,3 +121,11 @@ test("asks GET /users/me with the session's access token", async () => {
   expect(request.url).toBe("http://localhost/api/users/me");
   expect(request.headers.get("Authorization")).toBe("Bearer token-123");
 });
+
+test("the loaded profile links to the edit page", async () => {
+  mockApi(fetchMock).next(json(200, student));
+  renderProfile();
+
+  const link = await screen.findByRole("link", { name: "Edit profile" });
+  expect(link.getAttribute("href")).toBe("/profile/edit");
+});
