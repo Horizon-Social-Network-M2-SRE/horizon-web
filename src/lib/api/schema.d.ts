@@ -239,6 +239,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search
+         * @description Search users by name, optionally by type, one page at a time (sorted by name).
+         *
+         *     A word start matches: `sa`, `ben` and `ben al` all find *Sara Ben-Ali*. The caller is never
+         *     in the results, and an empty result is a 200 with no items. Each result says how the caller is
+         *     linked with that person (`connection`).
+         */
+        get: operations["search_users_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/me": {
         parameters: {
             query?: never;
@@ -377,6 +401,20 @@ export interface components {
             /** Speciality */
             speciality?: string | null;
         };
+        /**
+         * SearchPage
+         * @description Body of ``GET /users``: one page of results. ``nextCursor`` is null on the last page.
+         */
+        SearchPage: {
+            /** Items */
+            items: (components["schemas"]["StudentResult"] | components["schemas"]["StaffResult"] | components["schemas"]["TeacherResult"])[];
+            /**
+             * Nextcursor
+             * @description Pass it as `cursor` to get the next page; null when there is none
+             * @example eyJuIjoic2FyYSBiZW4gYWxpIiwiaSI6IjZiMGI4ZTRjOTBmMDM2NjQ1ZGMzMWU0NyJ9
+             */
+            nextCursor: string | null;
+        };
         /** StaffGoogleSignup */
         StaffGoogleSignup: {
             /** Firstname */
@@ -466,6 +504,33 @@ export interface components {
             adminRole: string;
             /** Password */
             password: string;
+        };
+        /** StaffResult */
+        StaffResult: {
+            /**
+             * Id
+             * @example 6b0b8e4c90f036645dc31e47
+             */
+            id: string;
+            /** Firstname */
+            firstName: string;
+            /** Lastname */
+            lastName: string;
+            /** Avatarurl */
+            avatarUrl?: string | null;
+            /**
+             * Connection
+             * @description From the caller's point of view: pending_sent (the caller asked), pending_received (they asked the caller), connected, or none (never asked, or rejected)
+             * @enum {string}
+             */
+            connection: "none" | "pending_sent" | "pending_received" | "connected";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            userType: "staff";
+            /** Adminrole */
+            adminRole: string;
         };
         /** StudentGoogleSignup */
         StudentGoogleSignup: {
@@ -557,6 +622,33 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** StudentResult */
+        StudentResult: {
+            /**
+             * Id
+             * @example 6b0b8e4c90f036645dc31e47
+             */
+            id: string;
+            /** Firstname */
+            firstName: string;
+            /** Lastname */
+            lastName: string;
+            /** Avatarurl */
+            avatarUrl?: string | null;
+            /**
+             * Connection
+             * @description From the caller's point of view: pending_sent (the caller asked), pending_received (they asked the caller), connected, or none (never asked, or rejected)
+             * @enum {string}
+             */
+            connection: "none" | "pending_sent" | "pending_received" | "connected";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            userType: "student";
+            /** Major */
+            major: string;
+        };
         /** TeacherGoogleSignup */
         TeacherGoogleSignup: {
             /** Firstname */
@@ -647,6 +739,33 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** TeacherResult */
+        TeacherResult: {
+            /**
+             * Id
+             * @example 6b0b8e4c90f036645dc31e47
+             */
+            id: string;
+            /** Firstname */
+            firstName: string;
+            /** Lastname */
+            lastName: string;
+            /** Avatarurl */
+            avatarUrl?: string | null;
+            /**
+             * Connection
+             * @description From the caller's point of view: pending_sent (the caller asked), pending_received (they asked the caller), connected, or none (never asked, or rejected)
+             * @enum {string}
+             */
+            connection: "none" | "pending_sent" | "pending_received" | "connected";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            userType: "teacher";
+            /** Speciality */
+            speciality: string;
+        };
         /**
          * TokenResponse
          * @description The refresh token is never in the body: it travels only in an httpOnly cookie.
@@ -665,6 +784,11 @@ export interface components {
              */
             expires_in: number;
         };
+        /**
+         * UserType
+         * @enum {string}
+         */
+        UserType: "student" | "staff" | "teacher";
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1080,6 +1204,60 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    search_users_get: {
+        parameters: {
+            query: {
+                /** @description Name or start of a word of the name, case and accent insensitive */
+                q: string;
+                /** @description Only this user type */
+                type?: components["schemas"]["UserType"] | null;
+                /** @description Results per page */
+                limit?: number;
+                /** @description nextCursor of the previous page, for the next one */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchPage"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description q missing, empty (also once spaces, hyphens and apostrophes are removed) or over 50 characters; unknown type; limit outside 1..50; cursor not from a previous page */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
             503: {
