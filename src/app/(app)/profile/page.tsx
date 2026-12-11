@@ -8,13 +8,7 @@ import { PageHeading } from "@/components/ui/page-heading";
 import { Panel } from "@/components/ui/panel";
 import { api } from "@/lib/api/client";
 import { getAccessToken } from "@/lib/auth";
-
-/** The API answered, but not with the profile. */
-class ProfileError extends Error {
-  constructor(readonly status: number) {
-    super(`GET /users/me failed (${status})`);
-  }
-}
+import { ProfileError, retryable } from "./retry";
 
 /** GET /users/me with the session's access token. Throws on any answer but 200. */
 async function fetchMe() {
@@ -25,11 +19,6 @@ async function fetchMe() {
   if (!data) throw new ProfileError(response.status);
   return data;
 }
-
-// Retry by itself only what may pass a moment later (no answer, or a gateway/server hiccup), twice at most.
-// A 401 or a 501 will not change on its own: show the error and its "Try again" at once.
-const retryable = (failures: number, error: Error) =>
-  failures < 2 && (!(error instanceof ProfileError) || [502, 503, 504].includes(error.status));
 
 type Me = Awaited<ReturnType<typeof fetchMe>>;
 
