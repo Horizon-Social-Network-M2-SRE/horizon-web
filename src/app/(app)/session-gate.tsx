@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { restoreSession } from "@/lib/auth";
+import { setSessionEndHandler } from "@/lib/session";
 
 /**
  * Signed-in pages need an access token. After a reload, or the redirect back from Google, only
@@ -11,6 +12,11 @@ import { restoreSession } from "@/lib/auth";
 export function SessionGate({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
+
+  // A 401 that a refresh cannot fix (see withSession) ends the session: back to sign-in.
+  useEffect(() => {
+    setSessionEndHandler(() => router.replace("/login"));
+  }, [router]);
 
   useEffect(() => {
     let active = true;

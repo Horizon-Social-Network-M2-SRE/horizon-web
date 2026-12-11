@@ -47,6 +47,11 @@ export function getAccessToken(): string | null {
   return accessToken;
 }
 
+/** Forgets the access token here only (no request): the API refused it, or the session ended. */
+export function clearSession(): void {
+  accessToken = null;
+}
+
 /** A failed sign-in. `status` is 401 for a wrong email or password, 422 for a malformed body. */
 export class LoginError extends Error {
   constructor(readonly status: number) {
