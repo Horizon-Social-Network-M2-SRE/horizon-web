@@ -38,7 +38,7 @@ function saveMessage(error: Error): string {
   if (error.status === 503) {
     return "Horizon is busy right now. Your changes were not saved: please press Save again in a moment.";
   }
-  // 401 (session ended) is handled with issue #33; for now the same message as any other error.
+  // Any other error. A 401 does not get here: the session is refreshed, or the visitor goes to /login.
   return "Your changes could not be saved. Please try again.";
 }
 

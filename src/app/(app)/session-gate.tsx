@@ -13,9 +13,13 @@ export function SessionGate({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [ready, setReady] = useState(false);
 
-  // A 401 that a refresh cannot fix (see withSession) ends the session: back to sign-in.
+  // A 401 that a refresh cannot fix (see withSession) ends the session: back to sign-in. The page
+  // is hidden at once, so it does not show that 401 as an error while /login loads.
   useEffect(() => {
-    setSessionEndHandler(() => router.replace("/login"));
+    setSessionEndHandler(() => {
+      setReady(false);
+      router.replace("/login");
+    });
   }, [router]);
 
   useEffect(() => {
