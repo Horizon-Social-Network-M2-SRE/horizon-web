@@ -34,8 +34,9 @@ function ReceivedRow({ item }: { item: Item }) {
       type={item.user.userType}
       detail={detail(item.user)}
       avatarUrl={item.user.avatarUrl}
+      actionBelow
       action={
-        <div className="flex flex-col items-end gap-1">
+        <div className="flex flex-col gap-1 sm:items-end">
           <div className="flex gap-2">
             <button
               type="button"
