@@ -64,7 +64,11 @@ export default function ProfilePage() {
         ) : (
           <Panel className="p-6 sm:p-8">
             <div className="flex items-center gap-4">
-              <Avatar name={`${me.data.firstName} ${me.data.lastName}`} className="size-16 text-xl" />
+              <Avatar
+                name={`${me.data.firstName} ${me.data.lastName}`}
+                src={me.data.avatarUrl}
+                className="size-16 text-xl"
+              />
               <div className="min-w-0">
                 <p className="truncate text-xl font-bold text-ink">
                   {me.data.firstName} {me.data.lastName}
