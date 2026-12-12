@@ -91,6 +91,24 @@ test("a student sees name, type and major", async () => {
   expect(screen.getByText("Major").nextElementSibling?.textContent).toBe("Computer Science");
 });
 
+test("shows the profile photo when the account has one (a Google picture, #43 in horizon-backend)", async () => {
+  const avatarUrl = "https://lh3.googleusercontent.com/a/sara=s96-c";
+  mockApi(fetchMock).next(json(200, { ...student, avatarUrl }));
+  renderProfile();
+
+  expect(await screen.findByText("Sara Demo")).toBeTruthy();
+  expect(document.querySelector("img[src]")?.getAttribute("src")).toBe(avatarUrl);
+});
+
+test("shows the initials when the account has no photo", async () => {
+  mockApi(fetchMock).next(json(200, { ...student, avatarUrl: null }));
+  renderProfile();
+
+  expect(await screen.findByText("Sara Demo")).toBeTruthy();
+  expect(document.querySelector("img[src*='googleusercontent']")).toBeNull();
+  expect(screen.getByText("SD")).toBeTruthy();
+});
+
 test("a staff member sees name, type and admin role", async () => {
   mockApi(fetchMock).next(json(200, staff));
   renderProfile();
