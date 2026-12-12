@@ -18,6 +18,7 @@
   --color-ink-muted: #46557a;
   --color-line: #dfe5f1;
   --color-alert: #b42318;
+  --color-success: #067647;
 
   --font-display: var(--font-slab), ui-serif, Georgia, serif;
   --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
