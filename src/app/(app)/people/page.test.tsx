@@ -77,12 +77,61 @@ test("searches by the typed name and shows each result with its type detail and 
   expect(screen.getByText("Student, Software Engineering")).toBeTruthy();
   expect(screen.getByText("Teacher, DevOps")).toBeTruthy();
   expect(screen.getByText("Staff, Registrar's office")).toBeTruthy();
-  // pending_sent and connected are statuses; "none" has nothing to press until the connections routes exist.
+  // pending_sent and connected are statuses; "none" offers Connect.
   expect(screen.getAllByRole("status").map((status) => status.textContent)).toEqual([
     "Request sent to Lina Haddad",
     "Connected with Omar Trabelsi",
   ]);
-  expect(screen.queryByRole("button", { name: /Connect with/ })).toBeNull();
+  expect(screen.getByRole("button", { name: "Connect with Sara Ben Ali" })).toBeTruthy();
+});
+
+test("Connect sends the request and the row shows Request sent", async () => {
+  const api = mockApi(fetchMock);
+  api.next(json(200, { items: [sara], nextCursor: null } satisfies Page), json(201, { id: "c1" }));
+  renderPage();
+  search("sa");
+  fireEvent.click(await screen.findByRole("button", { name: "Connect with Sara Ben Ali" }));
+  expect((await screen.findByRole("status")).textContent).toContain("Request sent");
+  const post = api.calls()[1];
+  expect(post.method).toBe("POST");
+  expect(new URL(post.url).pathname).toBe("/api/connections");
+  expect(await post.clone().json()).toEqual({ userId: "u1" });
+});
+
+test("a request that was already pending (409) reads as sent", async () => {
+  mockApi(fetchMock).next(
+    json(200, { items: [sara], nextCursor: null } satisfies Page),
+    json(409, { detail: "Connection request already sent" }),
+  );
+  renderPage();
+  search("sa");
+  fireEvent.click(await screen.findByRole("button", { name: "Connect with Sara Ben Ali" }));
+  expect((await screen.findByRole("status")).textContent).toContain("Request sent");
+});
+
+test("a failed request offers Retry, and Retry sends it again", async () => {
+  const api = mockApi(fetchMock);
+  api.next(
+    json(200, { items: [sara], nextCursor: null } satisfies Page),
+    json(503, { detail: "Try later" }),
+    json(201, { id: "c1" }),
+  );
+  renderPage();
+  search("sa");
+  fireEvent.click(await screen.findByRole("button", { name: "Connect with Sara Ben Ali" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Try again: connect with Sara Ben Ali" }));
+  expect((await screen.findByRole("status")).textContent).toContain("Request sent");
+  expect(api.calls()).toHaveLength(3);
+});
+
+test("someone who already asked links to Requests", async () => {
+  mockApi(fetchMock).next(
+    json(200, { items: [{ ...sara, connection: "pending_received" }], nextCursor: null } satisfies Page),
+  );
+  renderPage();
+  search("sa");
+  const link = await screen.findByRole("link", { name: /Sara Ben Ali asked to connect/ });
+  expect(link.getAttribute("href")).toBe("/requests");
 });
 
 test("Show more asks for the next page with the cursor, and disappears on the last page", async () => {
