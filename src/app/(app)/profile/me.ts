@@ -2,20 +2,15 @@
 import { ROLE_FIELD } from "@/components/brand/roles";
 import { api } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { getAccessToken } from "@/lib/auth";
+import { withSession } from "@/lib/session";
 import { ProfileError } from "./retry";
 
 /** One cache entry for the account, shared by /profile and /profile/edit. */
 export const ME_KEY = ["users", "me"] as const;
 
-function authHeader(): Record<string, string> {
-  const token = getAccessToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
 /** GET /users/me with the session's access token. Throws on any answer but 200. */
 export async function fetchMe() {
-  const { data, response } = await api.GET("/users/me", { headers: authHeader() });
+  const { data, response } = await withSession((headers) => api.GET("/users/me", { headers }));
   if (!data) throw new ProfileError(response.status);
   return data;
 }
@@ -68,7 +63,7 @@ function validationError(error: unknown): { detail?: string; field?: string } {
 
 /** PATCH /users/me with only the changed fields. Returns the updated account. */
 export async function updateMe(body: ProfileUpdate): Promise<Me> {
-  const { data, error, response } = await api.PATCH("/users/me", { headers: authHeader(), body });
+  const { data, error, response } = await withSession((headers) => api.PATCH("/users/me", { headers, body }));
   if (!data) {
     const { detail, field } = response.status === 422 ? validationError(error) : {};
     throw new SaveError(response.status, detail, field);

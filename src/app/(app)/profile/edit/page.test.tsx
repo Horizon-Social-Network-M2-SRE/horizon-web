@@ -2,7 +2,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { components } from "@/lib/api/schema";
+import { clearSession } from "@/lib/auth";
 import { json, mockApi } from "@/test/api-mock";
+import { SessionGate } from "../../session-gate";
 import { ME_KEY, type Me } from "../me";
 import EditProfilePage from "./page";
 
@@ -13,8 +15,12 @@ const fetchMock = vi.hoisted(() => {
   return mock;
 });
 
-const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+// One router object, as in Next.js: effects that depend on it do not run again on each render.
+const { push, replace, router } = vi.hoisted(() => {
+  const router = { push: vi.fn(), replace: vi.fn() };
+  return { ...router, router };
+});
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 // Fixtures typed with the generated schemas: a field renamed in the contract breaks these tests.
 const student: components["schemas"]["StudentMe"] = {
@@ -47,6 +53,8 @@ const teacher: components["schemas"]["TeacherMe"] = {
 beforeEach(() => {
   fetchMock.mockReset();
   push.mockReset();
+  replace.mockReset();
+  clearSession();
 });
 afterEach(cleanup);
 
@@ -222,12 +230,60 @@ test("no answer at all (network) says the changes were not saved", async () => {
   expect((await screen.findByRole("alert")).textContent).toContain("We could not reach Horizon.");
 });
 
-test("a 401 shows a generic error for now (issue #33)", async () => {
-  mockApi(fetchMock).next(json(401, { detail: "Invalid token" }));
-  renderEdit();
+// An expired access token (401), in the signed-in layout's gate, which sends to /login.
+const token = (value: string) => json(200, { access_token: value, token_type: "bearer", expires_in: 900 });
+const sent = (requests: Request[]) =>
+  requests.map((r) => `${r.method} ${new URL(r.url).pathname} ${r.headers.get("Authorization") ?? "-"}`);
+
+async function renderEditInGate() {
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  client.setQueryData(ME_KEY, student);
+  render(
+    <QueryClientProvider client={client}>
+      <SessionGate>
+        <EditProfilePage />
+      </SessionGate>
+    </QueryClientProvider>,
+  );
+  await screen.findByLabelText("Bio");
+  return client;
+}
+
+test("a 401 on save refreshes the session once, then sends the same edit again", async () => {
+  const updated: Me = { ...student, bio: "New bio" };
+  const api = mockApi(fetchMock);
+  api.next(token("old"), json(401, { detail: "Invalid token" }), token("new"), json(200, updated));
+  const client = await renderEditInGate();
 
   type("Bio", "New bio");
   save();
 
-  expect((await screen.findByRole("alert")).textContent).toBe("Your changes could not be saved. Please try again.");
+  await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/profile"));
+  expect(client.getQueryData(ME_KEY)).toEqual(updated);
+  const calls = api.calls();
+  expect(sent(calls)).toEqual([
+    "POST /api/auth/refresh -",
+    "PATCH /api/users/me Bearer old",
+    "POST /api/auth/refresh -",
+    "PATCH /api/users/me Bearer new",
+  ]);
+  expect(await calls[1].json()).toEqual({ bio: "New bio" });
+  expect(await calls[3].json()).toEqual({ bio: "New bio" });
+  expect(replace).not.toHaveBeenCalled();
+});
+
+test("a 401 on save that the refresh cannot fix goes to /login, without an error message", async () => {
+  const api = mockApi(fetchMock);
+  api.next(token("old"), json(401, { detail: "Invalid token" }), json(401, { detail: "No refresh token" }));
+  await renderEditInGate();
+
+  type("Bio", "New bio");
+  save();
+
+  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
+  // Leave the failed save the time to show an error, if it did.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(push).not.toHaveBeenCalled();
+  expect(api.calls()).toHaveLength(3);
 });
