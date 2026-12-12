@@ -1,8 +1,9 @@
 "use client";
 
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
+import Link from "next/link";
 import { useState } from "react";
-import { ConnectButton, type ConnectState } from "@/components/people/connect-button";
+import { ConnectButton } from "@/components/people/connect-button";
 import { PeopleList } from "@/components/people/people-list";
 import { SearchField } from "@/components/people/search-field";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -11,8 +12,40 @@ import { PersonRow } from "@/components/ui/person-row";
 import { api } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { getAccessToken } from "@/lib/auth";
+import { detail, fullName, sendRequest } from "@/lib/connections";
 
 type Result = components["schemas"]["SearchPage"]["items"][number];
+
+/** One search result with its Connect slot: the caller's link, or the request being sent now. */
+function ResultRow({ result }: { result: Result }) {
+  const name = fullName(result);
+  const send = useMutation({ mutationFn: () => sendRequest(result.id) });
+  let action: React.ReactNode;
+  if (result.connection === "connected") {
+    action = <ConnectButton state="connected" name={name} onConnect={() => {}} />;
+  } else if (result.connection === "pending_sent" || send.isSuccess) {
+    action = <ConnectButton state="pending" name={name} onConnect={() => {}} />;
+  } else if (result.connection === "pending_received") {
+    action = (
+      <Link
+        href="/requests"
+        aria-label={`${name} asked to connect: answer in Requests`}
+        className="press inline-flex min-h-11 items-center rounded-full px-4 text-sm font-bold text-navy ring-1 ring-navy"
+      >
+        Answer
+      </Link>
+    );
+  } else {
+    action = (
+      <ConnectButton
+        state={send.isPending ? "sending" : send.isError ? "error" : "idle"}
+        name={name}
+        onConnect={() => send.mutate()}
+      />
+    );
+  }
+  return <PersonRow name={name} type={result.userType} detail={detail(result)} avatarUrl={result.avatarUrl} action={action} />;
+}
 
 /** The API answered, but not with a page of results. */
 class SearchError extends Error {
@@ -35,32 +68,6 @@ async function fetchPage(q: string, cursor: string | undefined) {
 // Same rule as the profile page: retry only what may pass a moment later, twice at most.
 const retryable = (failures: number, error: Error) =>
   failures < 2 && (!(error instanceof SearchError) || [502, 503, 504].includes(error.status));
-
-/** The one detail that depends on the user type, narrowed on `userType`. */
-function detail(result: Result): string {
-  switch (result.userType) {
-    case "student":
-      return result.major;
-    case "staff":
-      return result.adminRole;
-    case "teacher":
-      return result.speciality;
-  }
-}
-
-/**
- * What the Connect slot shows for the caller's link with this person. Sending a request comes with the
- * connections routes (S2-04): until then, "none" and "pending_received" show nothing to press.
- */
-function action(result: Result) {
-  const name = `${result.firstName} ${result.lastName}`;
-  const states: Partial<Record<Result["connection"], ConnectState>> = {
-    pending_sent: "pending",
-    connected: "connected",
-  };
-  const state = states[result.connection];
-  return state ? <ConnectButton state={state} name={name} onConnect={() => {}} /> : null;
-}
 
 export default function PeoplePage() {
   const [text, setText] = useState("");
@@ -102,13 +109,7 @@ export default function PeoplePage() {
             onShowMore={() => search.fetchNextPage()}
           >
             {items.map((result) => (
-              <PersonRow
-                key={result.id}
-                name={`${result.firstName} ${result.lastName}`}
-                type={result.userType}
-                detail={detail(result)}
-                action={action(result)}
-              />
+              <ResultRow key={result.id} result={result} />
             ))}
           </PeopleList>
         )}
