@@ -113,3 +113,68 @@ test("does not call the API when a field is empty", async () => {
   expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Fill in every field.");
   expect(api.calls()).toHaveLength(0);
 });
+
+// ---------- live hints (#39) ----------
+
+function renderPage() {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RegisterPage />
+    </QueryClientProvider>,
+  );
+}
+
+const hint = () => screen.getByRole("listitem");
+
+test("the password rule shows whether it is met while typing", () => {
+  renderPage();
+  expect(hint().textContent).toBe("•At least 8 characters"); // neutral before typing
+
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "short" } });
+  expect(hint().textContent).toBe("✕At least 8 characters: not yet");
+  expect(hint().className).toContain("text-alert");
+
+  fireEvent.change(screen.getByLabelText("Password"), { target: { value: "long enough" } });
+  expect(hint().textContent).toBe("✓At least 8 characters: done");
+  expect(hint().className).toContain("text-success");
+});
+
+test("the password hint is announced and linked to the field", () => {
+  renderPage();
+  const list = document.getElementById("password-hint");
+  expect(list?.getAttribute("aria-live")).toBe("polite");
+  expect(screen.getByLabelText("Password").getAttribute("aria-describedby")).toBe("password-hint");
+});
+
+test("a password over the API's 128 characters lists that rule and is not sent", async () => {
+  fillAndSubmit({ ...SARA, Password: "x".repeat(129), Major: "SRE" });
+
+  expect(screen.getByText("At most 128 characters")).toBeTruthy();
+  expect(await screen.findByRole("alert")).toHaveProperty("textContent", "Check the password rules.");
+  expect(screen.getByLabelText("Password").getAttribute("aria-invalid")).toBe("true");
+  expect(api.calls()).toHaveLength(0);
+});
+
+test("an invalid email shows its error under the field once the field is left", () => {
+  renderPage();
+  const email = screen.getByLabelText("Email");
+  fireEvent.change(email, { target: { value: "sara@" } });
+  expect(screen.queryByText(/Enter a valid email/)).toBeNull(); // not while typing
+
+  fireEvent.blur(email);
+  const error = screen.getByText("Enter a valid email address, like name@horizon-tech.tn.");
+  expect(email.getAttribute("aria-invalid")).toBe("true");
+  expect(email.getAttribute("aria-describedby")).toBe(error.id);
+
+  fireEvent.change(email, { target: { value: "sara@horizon-tech.tn" } });
+  expect(screen.queryByText(/Enter a valid email/)).toBeNull();
+  expect(email.getAttribute("aria-invalid")).toBeNull();
+});
+
+test("an empty email is flagged when the form is sent", () => {
+  fillAndSubmit({ "First name": "Sara", "Last name": "Ben Ali", Password: "demo pass 123", Major: "SRE" });
+
+  expect(screen.getByText("Enter your email address.")).toBeTruthy();
+  expect(screen.getByLabelText("Email").getAttribute("aria-invalid")).toBe("true");
+  expect(api.calls()).toHaveLength(0);
+});

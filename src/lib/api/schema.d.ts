@@ -239,6 +239,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search
+         * @description Search users by name, optionally by type, one page at a time (sorted by name).
+         *
+         *     A word start matches: `sa`, `ben` and `ben al` all find *Sara Ben-Ali*. The caller is never
+         *     in the results, and an empty result is a 200 with no items. Each result says how the caller is
+         *     linked with that person (`connection`).
+         */
+        get: operations["search_users_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/me": {
         parameters: {
             query?: never;
@@ -283,6 +307,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Connections
+         * @description The caller's connections (accepted, whoever asked), newest first, each with the other person.
+         */
+        get: operations["connections_connections_get"];
+        put?: never;
+        /**
+         * Send
+         * @description Ask another user to connect. The link starts `pending`; the other user accepts or rejects it.
+         *
+         *     One link per pair of users, whoever asked first: a second request in either direction is a
+         *     409. After a rejection, asking again reopens the same link as a new `pending` request.
+         */
+        post: operations["send_connections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/{connection_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept
+         * @description Accept a request addressed to the caller: the two users are connected.
+         */
+        post: operations["accept_connections__connection_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/{connection_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject
+         * @description Reject a request addressed to the caller. The requester is not told; either side may ask again later.
+         */
+        post: operations["reject_connections__connection_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connections/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Requests
+         * @description The caller's pending requests, newest first. Only the caller's own: received ones to answer,
+         *     or the ones they sent. A rejected request is in neither list.
+         */
+        get: operations["requests_connections_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish
+         * @description Publish a plain-text post. Its author and their connections can read it.
+         */
+        post: operations["publish_posts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/posts/{post_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read
+         * @description A post, for its author and the author's connections. Anyone else gets the 404 of a missing post.
+         */
+        get: operations["read_posts__post_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -310,6 +462,108 @@ export interface components {
              * Format: password
              */
             client_secret?: string | null;
+        };
+        /**
+         * Connection
+         * @description A link between two accounts. ``requesterId`` asked, ``addresseeId`` answers (S2-05).
+         */
+        Connection: {
+            /**
+             * Id
+             * @example 6b0b8e4c90f036645dc31e47
+             */
+            id: string;
+            /**
+             * Requesterid
+             * @example 6b0b8e4c90f036645dc31e47
+             */
+            requesterId: string;
+            /**
+             * Addresseeid
+             * @example 6b0b8e4c90f036645dc31e47
+             */
+            addresseeId: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "accepted" | "rejected";
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Respondedat
+             * @description When the addressee accepted or rejected it; null while pending
+             */
+            respondedAt?: string | null;
+        };
+        /**
+         * ConnectionItem
+         * @description A link in a list, with the other person as a search result shows them.
+         */
+        ConnectionItem: {
+            /**
+             * Id
+             * @example 6b0b8e4c90f036645dc31e47
+             */
+            id: string;
+            /**
+             * Requesterid
+             * @example 6b0b8e4c90f036645dc31e47
+             */
+            requesterId: string;
+            /**
+             * Addresseeid
+             * @example 6b0b8e4c90f036645dc31e47
+             */
+            addresseeId: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "accepted" | "rejected";
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Respondedat
+             * @description When the addressee accepted or rejected it; null while pending
+             */
+            respondedAt?: string | null;
+            /**
+             * User
+             * @description The other person (never the caller), with `connection` from the caller's view
+             */
+            user: components["schemas"]["StudentResult"] | components["schemas"]["StaffResult"] | components["schemas"]["TeacherResult"];
+        };
+        /**
+         * ConnectionRequest
+         * @description Ask someone to connect.
+         */
+        ConnectionRequest: {
+            /**
+             * Userid
+             * @description The account to connect with (not the caller's own)
+             * @example 6b0b8e4c90f036645dc31e47
+             */
+            userId: string;
+        };
+        /**
+         * ConnectionsPage
+         * @description One page of ``GET /connections`` or ``GET /connections/requests``, newest first.
+         */
+        ConnectionsPage: {
+            /** Items */
+            items: components["schemas"]["ConnectionItem"][];
+            /**
+             * Nextcursor
+             * @description Pass it as `cursor` to get the next page; null when there is none
+             */
+            nextCursor: string | null;
         };
         /**
          * ErrorResponse
@@ -350,6 +604,37 @@ export interface components {
             id: string;
         };
         /**
+         * NewPost
+         * @description A plain-text post.
+         */
+        NewPost: {
+            /**
+             * Text
+             * @description Trimmed, 1 to 1000 characters
+             */
+            text: string;
+        };
+        /** Post */
+        Post: {
+            /**
+             * Id
+             * @example 6b0b8e4c90f036645dc31e47
+             */
+            id: string;
+            /**
+             * Authorid
+             * @example 6b0b8e4c90f036645dc31e47
+             */
+            authorId: string;
+            /** Text */
+            text: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+        };
+        /**
          * ProfileUpdate
          * @description Body of ``PATCH /users/me``: only the fields sent change.
          *
@@ -376,6 +661,41 @@ export interface components {
             adminRole?: string | null;
             /** Speciality */
             speciality?: string | null;
+        };
+        /**
+         * Readiness
+         * @description Answer of ``/health/ready``, the same shape for 200 and 503.
+         */
+        Readiness: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "unavailable";
+            /**
+             * Checks
+             * @example {
+             *       "mongodb": "ok",
+             *       "redis": "down"
+             *     }
+             */
+            checks: {
+                [key: string]: "ok" | "down";
+            };
+        };
+        /**
+         * SearchPage
+         * @description Body of ``GET /users``: one page of results. ``nextCursor`` is null on the last page.
+         */
+        SearchPage: {
+            /** Items */
+            items: (components["schemas"]["StudentResult"] | components["schemas"]["StaffResult"] | components["schemas"]["TeacherResult"])[];
+            /**
+             * Nextcursor
+             * @description Pass it as `cursor` to get the next page; null when there is none
+             * @example eyJuIjoic2FyYSBiZW4gYWxpIiwiaSI6IjZiMGI4ZTRjOTBmMDM2NjQ1ZGMzMWU0NyJ9
+             */
+            nextCursor: string | null;
         };
         /** StaffGoogleSignup */
         StaffGoogleSignup: {
@@ -467,6 +787,33 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** StaffResult */
+        StaffResult: {
+            /**
+             * Id
+             * @example 6b0b8e4c90f036645dc31e47
+             */
+            id: string;
+            /** Firstname */
+            firstName: string;
+            /** Lastname */
+            lastName: string;
+            /** Avatarurl */
+            avatarUrl?: string | null;
+            /**
+             * Connection
+             * @description From the caller's point of view: pending_sent (the caller asked), pending_received (they asked the caller), connected, or none (never asked, or rejected)
+             * @enum {string}
+             */
+            connection: "none" | "pending_sent" | "pending_received" | "connected";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            userType: "staff";
+            /** Adminrole */
+            adminRole: string;
+        };
         /** StudentGoogleSignup */
         StudentGoogleSignup: {
             /** Firstname */
@@ -556,6 +903,33 @@ export interface components {
             major: string;
             /** Password */
             password: string;
+        };
+        /** StudentResult */
+        StudentResult: {
+            /**
+             * Id
+             * @example 6b0b8e4c90f036645dc31e47
+             */
+            id: string;
+            /** Firstname */
+            firstName: string;
+            /** Lastname */
+            lastName: string;
+            /** Avatarurl */
+            avatarUrl?: string | null;
+            /**
+             * Connection
+             * @description From the caller's point of view: pending_sent (the caller asked), pending_received (they asked the caller), connected, or none (never asked, or rejected)
+             * @enum {string}
+             */
+            connection: "none" | "pending_sent" | "pending_received" | "connected";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            userType: "student";
+            /** Major */
+            major: string;
         };
         /** TeacherGoogleSignup */
         TeacherGoogleSignup: {
@@ -647,6 +1021,33 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** TeacherResult */
+        TeacherResult: {
+            /**
+             * Id
+             * @example 6b0b8e4c90f036645dc31e47
+             */
+            id: string;
+            /** Firstname */
+            firstName: string;
+            /** Lastname */
+            lastName: string;
+            /** Avatarurl */
+            avatarUrl?: string | null;
+            /**
+             * Connection
+             * @description From the caller's point of view: pending_sent (the caller asked), pending_received (they asked the caller), connected, or none (never asked, or rejected)
+             * @enum {string}
+             */
+            connection: "none" | "pending_sent" | "pending_received" | "connected";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            userType: "teacher";
+            /** Speciality */
+            speciality: string;
+        };
         /**
          * TokenResponse
          * @description The refresh token is never in the body: it travels only in an httpOnly cookie.
@@ -665,6 +1066,11 @@ export interface components {
              */
             expires_in: number;
         };
+        /**
+         * UserType
+         * @enum {string}
+         */
+        UserType: "student" | "staff" | "teacher";
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -724,7 +1130,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Readiness"];
+                };
+            };
+            /** @description MongoDB or Redis did not answer its ping within 2 s */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Readiness"];
                 };
             };
         };
@@ -1092,6 +1507,60 @@ export interface operations {
             };
         };
     };
+    search_users_get: {
+        parameters: {
+            query: {
+                /** @description Name or start of a word of the name, case and accent insensitive */
+                q: string;
+                /** @description Only this user type */
+                type?: components["schemas"]["UserType"] | null;
+                /** @description Results per page */
+                limit?: number;
+                /** @description nextCursor of the previous page, for the next one */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchPage"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description q missing, empty (also once spaces, hyphens and apostrophes are removed) or over 50 characters; unknown type; limit outside 1..50; cursor not from a previous page */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     read_me_users_me_get: {
         parameters: {
             query?: never;
@@ -1243,6 +1712,428 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    connections_connections_get: {
+        parameters: {
+            query?: {
+                /** @description Items per page */
+                limit?: number;
+                /** @description nextCursor of the previous page, for the next one */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionsPage"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description limit outside 1..50, or a cursor that is not an id */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    send_connections_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connection"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No user with this id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A request between the two accounts is already pending (sent by either of them), or they are already connected */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description userId missing or not an id, or the caller's own id */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    accept_connections__connection_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connection"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller sent this request: only the person asked can answer */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No connection with this id between the caller and someone else */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request was already accepted or rejected */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The id is not a connection id */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    reject_connections__connection_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connection"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller sent this request: only the person asked can answer */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No connection with this id between the caller and someone else */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request was already accepted or rejected */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The id is not a connection id */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    requests_connections_requests_get: {
+        parameters: {
+            query?: {
+                /** @description received: to answer; sent: waiting for the other person */
+                direction?: "received" | "sent";
+                /** @description Items per page */
+                limit?: number;
+                /** @description nextCursor of the previous page, for the next one */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionsPage"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description limit outside 1..50, or a cursor that is not an id */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    publish_posts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewPost"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description text missing, empty once trimmed, or over 1000 characters */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    read_posts__post_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No post with this id that the caller may read (only its author and their connections) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The id is not a post id */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
             503: {

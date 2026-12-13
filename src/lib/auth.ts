@@ -3,48 +3,19 @@
 // The access token (JWT, 15 min) is kept in memory only: never in localStorage, sessionStorage
 // or a cookie written by JS, so a script injected into the page cannot read it back later.
 // The refresh token is an httpOnly cookie (path /api/auth) that only the browser sends.
-import type { Client } from "openapi-fetch";
 import { api, baseUrl } from "./api/client";
 import type { components } from "./api/schema";
-
-// The auth part of the backend contract, written by hand until horizon-backend publishes
-// openapi.json and `npm run api:generate` replaces the placeholder schema (then drop this
-// type and use `api` directly).
-type AuthPaths = {
-  "/auth/login": {
-    post: {
-      requestBody: {
-        content: {
-          // OAuth2 password form: `username` is the email.
-          "application/x-www-form-urlencoded": { username: string; password: string };
-        };
-      };
-      responses: {
-        200: {
-          content: {
-            "application/json": { access_token: string; token_type: string; expires_in: number };
-          };
-        };
-        401: { content: { "application/json": { detail: string } } };
-        422: { content: { "application/json": { detail: unknown } } };
-      };
-    };
-  };
-  "/auth/logout": {
-    post: {
-      responses: { 204: { content?: never } };
-    };
-  };
-};
-
-// Same client (baseUrl /api, credentials "include"), typed with the auth routes above.
-const authApi = api as unknown as Client<AuthPaths>;
 
 let accessToken: string | null = null;
 
 /** The current access token, or null when signed out (or after a page reload). */
 export function getAccessToken(): string | null {
   return accessToken;
+}
+
+/** Forgets the access token here only (no request): the API refused it, or the session ended. */
+export function clearSession(): void {
+  accessToken = null;
 }
 
 /** A failed sign-in. `status` is 401 for a wrong email or password, 422 for a malformed body. */
@@ -55,11 +26,16 @@ export class LoginError extends Error {
   }
 }
 
+type LoginForm = components["schemas"]["Body_login_auth_login_post"];
+
 /** Signs in and keeps the access token in memory. The server sets the refresh cookie. */
 export async function login(email: string, password: string): Promise<void> {
-  const { data, response } = await authApi.POST("/auth/login", {
+  // OAuth2 password form: `username` is the email. The generated type requires `scope` because it
+  // has a default in the contract, but the API does not need it: it is left out, hence the cast.
+  const form: Omit<LoginForm, "scope"> = { username: email.trim(), password };
+  const { data, response } = await api.POST("/auth/login", {
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: { username: email.trim(), password },
+    body: form as LoginForm,
   });
   if (!data) {
     throw new LoginError(response.status);
@@ -74,7 +50,7 @@ export async function login(email: string, password: string): Promise<void> {
 export async function logout(): Promise<void> {
   const token = accessToken;
   accessToken = null;
-  await authApi.POST("/auth/logout", {
+  await api.POST("/auth/logout", {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 }

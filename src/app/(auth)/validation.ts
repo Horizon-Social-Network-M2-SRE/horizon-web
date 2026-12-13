@@ -4,9 +4,29 @@
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const MIN_PASSWORD_LENGTH = 8;
+// The API's maximum (it bounds the hashing work of a request).
+export const MAX_PASSWORD_LENGTH = 128;
+
+export function isValidEmail(email: string): boolean {
+  return EMAIL_PATTERN.test(email.trim());
+}
+
+export type PasswordRule = { label: string; met: boolean };
+
+/**
+ * The register form's password rules, as the API checks them. The maximum is listed only once it
+ * is passed: nobody needs to read it before.
+ */
+export function passwordRules(password: string): PasswordRule[] {
+  const rules = [{ label: `At least ${MIN_PASSWORD_LENGTH} characters`, met: password.length >= MIN_PASSWORD_LENGTH }];
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    rules.push({ label: `At most ${MAX_PASSWORD_LENGTH} characters`, met: false });
+  }
+  return rules;
+}
 
 export function validateCredentials(email: string, password: string): string | null {
-  if (!EMAIL_PATTERN.test(email.trim())) {
+  if (!isValidEmail(email)) {
     return "Enter a valid email address.";
   }
   if (password.length < MIN_PASSWORD_LENGTH) {

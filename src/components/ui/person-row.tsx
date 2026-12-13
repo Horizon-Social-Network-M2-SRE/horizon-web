@@ -10,18 +10,20 @@ export type PersonType = keyof typeof TYPE_LABEL;
  */
 export function PersonRow({
   name,
+  avatarUrl,
   type,
   detail,
   action,
 }: {
   name: string;
+  avatarUrl?: string | null;
   type: PersonType;
   detail?: string;
   action?: React.ReactNode;
 }) {
   return (
     <li className="flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0 sm:px-6">
-      <Avatar name={name} className="size-11" />
+      <Avatar name={name} src={avatarUrl} className="size-11" />
       <div className="min-w-0 flex-1">
         <p className="truncate font-bold text-ink">{name}</p>
         <p className="truncate text-sm text-ink-muted">{detail ? `${TYPE_LABEL[type]}, ${detail}` : TYPE_LABEL[type]}</p>

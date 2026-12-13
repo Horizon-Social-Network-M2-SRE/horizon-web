@@ -8,7 +8,16 @@ import { AuthFrame } from "@/components/brand/auth-frame";
 import { GoogleSignIn } from "@/components/brand/google-button";
 import { ROLE_FIELD, RoleSwitch, USER_TYPES, type UserType } from "@/components/brand/roles";
 import { LoginError, register, RegisterError, type RegisterInput } from "@/lib/auth";
-import { fieldInput, fieldLabel, formPanel, goldButton, validateCredentials } from "../validation";
+import {
+  fieldInput,
+  fieldLabel,
+  formPanel,
+  goldButton,
+  isValidEmail,
+  passwordRules,
+  validateCredentials,
+  type PasswordRule,
+} from "../validation";
 
 // The body for the chosen type: only its own field is sent (the API refuses the others).
 function toRegisterInput(data: FormData, userType: UserType): RegisterInput {
@@ -44,6 +53,35 @@ function errorMessage(err: Error): string {
   return "Registration failed. Please try again.";
 }
 
+// The email's own message, under the field.
+function emailError(email: string): string | null {
+  if (!email.trim()) return "Enter your email address.";
+  return isValidEmail(email) ? null : "Enter a valid email address, like name@horizon-tech.tn.";
+}
+
+/**
+ * The password rules, updated while typing. Neutral until something is typed (or the form is
+ * sent), then each rule turns red or green. Screen readers hear a rule when its state changes.
+ */
+function PasswordHint({ rules, judged }: { rules: PasswordRule[]; judged: boolean }) {
+  return (
+    <ul id="password-hint" aria-live="polite" className="mt-1.5 space-y-0.5 text-sm">
+      {rules.map((rule) => {
+        const tone = !judged ? "text-ink-muted" : rule.met ? "text-success" : "text-alert";
+        return (
+          <li key={rule.label} className={`flex items-center gap-1.5 ${tone}`}>
+            <span aria-hidden="true" className="w-3 text-center font-bold">
+              {judged ? (rule.met ? "✓" : "✕") : "•"}
+            </span>
+            {rule.label}
+            {judged && <span className="sr-only">{rule.met ? ": done" : ": not yet"}</span>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export default function RegisterPage() {
   const router = useRouter();
   const [first, setFirst] = useState("");
@@ -51,8 +89,16 @@ export default function RegisterPage() {
   const [userType, setUserType] = useState<UserType>("student");
   const [field, setField] = useState("");
   const [missing, setMissing] = useState(false);
+  const [email, setEmail] = useState("");
+  const [emailLeft, setEmailLeft] = useState(false);
+  const [password, setPassword] = useState("");
+  const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const role = ROLE_FIELD[userType];
+  // Shown once the person leaves the field (not on the first letter typed), or after sending.
+  const emailMessage = emailLeft || sent ? emailError(email) : null;
+  const rules = passwordRules(password);
+  const passwordOk = rules.every((rule) => rule.met);
 
   // Carry over what was typed on the landing card (/register?name=...&userType=...&major=...).
   useEffect(() => {
@@ -81,7 +127,10 @@ export default function RegisterPage() {
 
     const empty = [input.firstName, input.lastName, field.trim()].includes("");
     setMissing(empty);
-    const message = empty ? "Fill in every field." : validateCredentials(input.email, input.password);
+    setSent(true);
+    const message = empty
+      ? "Fill in every field."
+      : (validateCredentials(input.email, input.password) ?? (passwordOk ? null : "Check the password rules."));
     setError(message);
     if (message) return;
 
@@ -137,25 +186,44 @@ export default function RegisterPage() {
         </label>
 
         <div className="grid gap-5 border-t border-line pt-6 sm:grid-cols-2">
-          <label className="block">
-            <span className={fieldLabel}>Email</span>
-            <input name="email" type="email" autoComplete="email" required className={fieldInput} />
-          </label>
+          <div>
+            <label className="block">
+              <span className={fieldLabel}>Email</span>
+              <input
+                name="email"
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                onBlur={() => setEmailLeft(email !== "")}
+                autoComplete="email"
+                required
+                aria-invalid={emailMessage ? true : undefined}
+                aria-describedby={emailMessage ? "email-error" : undefined}
+                className={fieldInput}
+              />
+            </label>
+            {emailMessage && (
+              <p id="email-error" className="mt-1.5 text-sm font-semibold text-alert">
+                {emailMessage}
+              </p>
+            )}
+          </div>
           <div>
             <label className="block">
               <span className={fieldLabel}>Password</span>
               <input
                 name="password"
                 type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
                 autoComplete="new-password"
                 required
+                aria-invalid={sent && !passwordOk ? true : undefined}
                 aria-describedby="password-hint"
                 className={fieldInput}
               />
             </label>
-            <p id="password-hint" className="mt-1.5 text-sm text-ink-muted">
-              At least 8 characters.
-            </p>
+            <PasswordHint rules={rules} judged={password !== "" || sent} />
           </div>
         </div>
 
