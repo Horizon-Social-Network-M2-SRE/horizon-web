@@ -7,6 +7,12 @@ const base = "press inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 
 /**
  * The Connect button of a search result, in its situations: can connect, sending, request sent
  * (waiting for the other person), connected, and the request failed (try again).
+ *
+ * It is always the same button, so keyboard focus stays on it when it goes from "Connect" to
+ * "Request sent": its name changes in place and a screen reader reads the new one. While it cannot
+ * be pressed (sending, sent, connected) it uses `aria-disabled`, which keeps it focusable, instead
+ * of `disabled`. The visible text is part of its accessible name, and the person's name is added
+ * as screen-reader-only text.
  */
 export function ConnectButton({
   state,
@@ -18,31 +24,38 @@ export function ConnectButton({
   name: string;
   onConnect: () => void;
 }) {
-  if (state === "pending") {
-    return (
-      <span className={`${base} bg-navy-100 text-navy`} role="status">
-        Request sent<span className="sr-only"> to {name}</span>
-      </span>
-    );
-  }
-  if (state === "connected") {
-    return (
-      <span className={`${base} bg-navy-100 text-navy`} role="status">
-        <CheckIcon className="size-4" />
-        Connected<span className="sr-only"> with {name}</span>
-      </span>
-    );
-  }
   const failed = state === "error";
+  const inactive = state === "sending" || state === "pending" || state === "connected";
+  const look =
+    state === "pending" || state === "connected"
+      ? "bg-navy-100 text-navy"
+      : failed
+        ? "text-alert ring-1 ring-alert"
+        : "bg-gold text-navy-950";
+
   return (
     <button
       type="button"
-      onClick={onConnect}
-      disabled={state === "sending"}
-      aria-label={`${failed ? "Try again: connect with" : "Connect with"} ${name}`}
-      className={`${base} ${failed ? "text-alert ring-1 ring-alert" : "bg-gold text-navy-950"} disabled:opacity-60`}
+      onClick={inactive ? undefined : onConnect}
+      aria-disabled={inactive}
+      className={`${base} ${look} ${state === "sending" ? "opacity-60" : ""} aria-disabled:cursor-default`}
     >
-      {state === "sending" ? "Sending…" : failed ? "Retry" : "Connect"}
+      {state === "connected" ? <CheckIcon className="size-4" /> : null}
+      <span>
+        {state === "sending"
+          ? "Sending…"
+          : state === "pending"
+            ? "Request sent"
+            : state === "connected"
+              ? "Connected"
+              : failed
+                ? "Retry"
+                : "Connect"}
+        {" "}
+        <span className="sr-only">
+          {state === "pending" ? "to" : failed ? "connecting with" : "with"} {name}
+        </span>
+      </span>
     </button>
   );
 }

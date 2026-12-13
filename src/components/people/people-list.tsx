@@ -27,7 +27,7 @@ export function PeopleList({
   if (status === "loading") {
     return (
       <Panel>
-        <p role="status" aria-busy="true" className="p-6 text-center text-ink-muted">
+        <p role="status" className="p-6 text-center text-ink-muted">
           Loading…
         </p>
       </Panel>
@@ -39,13 +39,15 @@ export function PeopleList({
         <p role="alert" className="font-bold text-alert">
           We could not load this list.
         </p>
-        <button
-          type="button"
-          onClick={onRetry}
-          className="press mt-4 inline-flex min-h-11 items-center rounded-full bg-gold px-5 font-bold text-navy-950"
-        >
-          Try again
-        </button>
+        {onRetry ? (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="press mt-4 inline-flex min-h-11 items-center rounded-full bg-gold px-5 font-bold text-navy-950"
+          >
+            Try again
+          </button>
+        ) : null}
       </Panel>
     );
   }
