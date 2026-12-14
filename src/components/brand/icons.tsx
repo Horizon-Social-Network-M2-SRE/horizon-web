@@ -53,6 +53,15 @@ export function CheckIcon({ className = "" }: IconProps) {
   );
 }
 
+export function InboxIcon({ className = "" }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M4 13l2.5-7h11L20 13v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5z" />
+      <path d="M4 13h4.5a3.5 3.5 0 0 0 7 0H20" />
+    </svg>
+  );
+}
+
 export function PlusIcon({ className = "" }: IconProps) {
   return (
     <svg {...base} className={className}>

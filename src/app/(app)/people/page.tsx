@@ -23,9 +23,9 @@ function ResultRow({ result }: { result: Result }) {
   const send = useMutation({
     mutationFn: () => sendRequest(result.id),
     // A 409 means the link changed since this page was read: read it again, the API decides the row.
-    onSuccess: (outcome) => {
-      if (outcome === "exists") void queryClient.invalidateQueries({ queryKey: ["users", "search"] });
-    },
+    // Returned, so the button stays on "Sending…" until the new row is ready.
+    onSuccess: (outcome) =>
+      outcome === "exists" ? queryClient.invalidateQueries({ queryKey: ["users", "search"] }) : undefined,
   });
   let action: React.ReactNode;
   if (result.connection === "connected") {
