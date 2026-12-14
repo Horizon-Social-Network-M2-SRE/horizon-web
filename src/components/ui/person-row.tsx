@@ -28,8 +28,8 @@ export function PersonRow({
     <li className={`flex items-center gap-3 border-b border-line px-4 py-3 last:border-b-0 sm:px-6${actionBelow ? " flex-wrap sm:flex-nowrap" : ""}`}>
       <Avatar name={name} src={avatarUrl} className="size-11" />
       <div className="min-w-0 flex-1">
-        <p className="truncate font-bold text-ink">{name}</p>
-        <p className="truncate text-sm text-ink-muted">{detail ? `${TYPE_LABEL[type]}, ${detail}` : TYPE_LABEL[type]}</p>
+        <p className="break-words font-bold text-ink sm:truncate">{name}</p>
+        <p className="break-words text-sm text-ink-muted sm:truncate">{detail ? `${TYPE_LABEL[type]}, ${detail}` : TYPE_LABEL[type]}</p>
       </div>
       {action ? <div className={actionBelow ? "w-full pl-14 sm:w-auto sm:shrink-0 sm:pl-0" : "shrink-0"}>{action}</div> : null}
     </li>
