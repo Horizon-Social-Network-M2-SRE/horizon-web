@@ -85,7 +85,85 @@ test("searches by the typed name and shows each result with its type detail and 
     "Request sent to Lina Haddad",
     "Connected with Omar Trabelsi",
   ]);
-  expect(screen.queryByRole("button", { name: /^Connect with/ })).toBeNull();
+  expect(screen.getByRole("button", { name: "Connect with Sara Ben Ali" })).toBeTruthy();
+});
+
+test("Connect sends the request and the row shows Request sent", async () => {
+  const api = mockApi(fetchMock);
+  api.next(json(200, { items: [sara], nextCursor: null } satisfies Page), json(201, { id: "c1" }));
+  renderPage();
+  search("sa");
+  fireEvent.click(await screen.findByRole("button", { name: "Connect with Sara Ben Ali" }));
+  expect(await screen.findByRole("button", { name: /^Request sent to Sara Ben Ali/ })).toBeTruthy();
+  const post = api.calls()[1];
+  expect(post.method).toBe("POST");
+  expect(new URL(post.url).pathname).toBe("/api/connections");
+  expect(await post.clone().json()).toEqual({ userId: "u1" });
+});
+
+test("a 409 reads the search again: the request was already sent", async () => {
+  const api = mockApi(fetchMock);
+  api.next(
+    json(200, { items: [sara], nextCursor: null } satisfies Page),
+    json(409, { detail: "Connection request already sent" }),
+    json(200, { items: [{ ...sara, connection: "pending_sent" }], nextCursor: null } satisfies Page),
+  );
+  renderPage();
+  search("sa");
+  fireEvent.click(await screen.findByRole("button", { name: "Connect with Sara Ben Ali" }));
+  expect(await screen.findByRole("button", { name: /^Request sent to Sara Ben Ali/ })).toBeTruthy();
+  expect(api.calls()).toHaveLength(3);
+});
+
+test("a 409 on someone who asked first shows Answer, not Request sent", async () => {
+  mockApi(fetchMock).next(
+    json(200, { items: [sara], nextCursor: null } satisfies Page),
+    json(409, { detail: "This person already asked to connect with you: answer their request" }),
+    json(200, { items: [{ ...sara, connection: "pending_received" }], nextCursor: null } satisfies Page),
+  );
+  renderPage();
+  search("sa");
+  fireEvent.click(await screen.findByRole("button", { name: "Connect with Sara Ben Ali" }));
+  const answer = await screen.findByRole("link", { name: /Sara Ben Ali asked to connect/ });
+  expect(answer.getAttribute("href")).toBe("/requests");
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+test("a 409 on someone already connected shows Connected", async () => {
+  mockApi(fetchMock).next(
+    json(200, { items: [sara], nextCursor: null } satisfies Page),
+    json(409, { detail: "Already connected" }),
+    json(200, { items: [{ ...sara, connection: "connected" }], nextCursor: null } satisfies Page),
+  );
+  renderPage();
+  search("sa");
+  fireEvent.click(await screen.findByRole("button", { name: "Connect with Sara Ben Ali" }));
+  expect(await screen.findByRole("button", { name: /^Connected with Sara Ben Ali/ })).toBeTruthy();
+});
+
+test("a failed request offers Retry, and Retry sends it again", async () => {
+  const api = mockApi(fetchMock);
+  api.next(
+    json(200, { items: [sara], nextCursor: null } satisfies Page),
+    json(503, { detail: "Try later" }),
+    json(201, { id: "c1" }),
+  );
+  renderPage();
+  search("sa");
+  fireEvent.click(await screen.findByRole("button", { name: "Connect with Sara Ben Ali" }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Retry connecting with Sara Ben Ali/ }));
+  expect(await screen.findByRole("button", { name: /^Request sent to Sara Ben Ali/ })).toBeTruthy();
+  expect(api.calls()).toHaveLength(3);
+});
+
+test("someone who already asked links to Requests", async () => {
+  mockApi(fetchMock).next(
+    json(200, { items: [{ ...sara, connection: "pending_received" }], nextCursor: null } satisfies Page),
+  );
+  renderPage();
+  search("sa");
+  const link = await screen.findByRole("link", { name: /Sara Ben Ali asked to connect/ });
+  expect(link.getAttribute("href")).toBe("/requests");
 });
 
 test("Show more asks for the next page with the cursor, and disappears on the last page", async () => {
