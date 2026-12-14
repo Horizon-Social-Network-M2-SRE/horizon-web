@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { FeedIcon, ProfileIcon, SearchIcon } from "@/components/brand/icons";
+import { FeedIcon, PlusIcon, ProfileIcon, SearchIcon } from "@/components/brand/icons";
 
 export type NavItem = { href: string; label: string; icon: ComponentType<{ className?: string }> };
 
@@ -9,5 +9,6 @@ export type NavItem = { href: string; label: string; icon: ComponentType<{ class
 export const NAV_ITEMS: NavItem[] = [
   { href: "/feed", label: "Feed", icon: FeedIcon },
   { href: "/people", label: "People", icon: SearchIcon },
+  { href: "/requests", label: "Requests", icon: PlusIcon },
   { href: "/profile", label: "Profile", icon: ProfileIcon },
 ];
