@@ -30,6 +30,7 @@ export function SearchField({
           onChange={(event) => onChange(event.target.value)}
           placeholder="Search by name"
           autoComplete="off"
+          maxLength={50}
           className="min-h-12 w-full rounded-full bg-white pl-11 pr-4 text-ink ring-1 ring-line placeholder:text-ink-muted"
         />
       </label>
