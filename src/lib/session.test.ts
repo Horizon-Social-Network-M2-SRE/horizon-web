@@ -73,7 +73,7 @@ test("401, refresh OK, 200: returns the data and repeats the request once with t
   expect(onSessionEnd).not.toHaveBeenCalled();
 });
 
-test("401, refresh fails: ends the session (token cleared, redirect) and does not repeat the request", async () => {
+test("401, refresh refused (401): ends the session (token cleared, redirect) and does not repeat the request", async () => {
   const api = server({ refresh: () => json(401, { detail: "No refresh token" }) });
 
   const { data, response } = await getMe();
@@ -98,14 +98,35 @@ test("refresh OK but the repeated request is still 401: ends the session, no loo
   expect(onSessionEnd).toHaveBeenCalledOnce();
 });
 
-test("a refresh that gets no answer (network) also ends the session", async () => {
+test.each([502, 503, 504])("401, refresh answers %i: keeps the session, and the caller gets that answer", async (status) => {
+  let down = true;
+  const api = server({
+    refresh: () =>
+      down
+        ? json(status, { detail: "Unavailable" })
+        : json(200, { access_token: "new", token_type: "bearer", expires_in: 900 }),
+  });
+
+  const { data, response } = await getMe();
+
+  expect(data).toBeUndefined();
+  expect(response.status).toBe(status);
+  expect(api.calls("/users/me")).toHaveLength(1);
+  expect(getAccessToken()).toBe("old");
+  expect(onSessionEnd).not.toHaveBeenCalled();
+
+  // Once the API is back, the same call works: the session was not lost.
+  down = false;
+  expect((await getMe()).data).toEqual(student);
+});
+
+test("401, refresh gets no answer (network): keeps the session and throws that error", async () => {
   const api = server({ refresh: () => Promise.reject(new TypeError("Failed to fetch")) });
 
-  const { response } = await getMe();
-
-  expect(response.status).toBe(401);
+  await expect(getMe()).rejects.toThrow("Failed to fetch");
   expect(api.calls("/users/me")).toHaveLength(1);
-  expect(onSessionEnd).toHaveBeenCalledOnce();
+  expect(getAccessToken()).toBe("old");
+  expect(onSessionEnd).not.toHaveBeenCalled();
 });
 
 test("two requests failing at the same time share one refresh", async () => {

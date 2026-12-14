@@ -287,3 +287,20 @@ test("a 401 on save that the refresh cannot fix goes to /login, without an error
   expect(push).not.toHaveBeenCalled();
   expect(api.calls()).toHaveLength(3);
 });
+
+test("a 401 on save whose refresh answers 503 keeps the form, and Save again works", async () => {
+  const api = mockApi(fetchMock);
+  api.next(token("old"), json(401, { detail: "Invalid token" }), json(503, { detail: "Sessions store unavailable" }));
+  await renderEditInGate();
+
+  type("Bio", "New bio");
+  save();
+
+  expect((await screen.findByRole("alert")).textContent).toContain("Horizon is busy right now.");
+  expect(field("Bio").value).toBe("New bio");
+  expect(replace).not.toHaveBeenCalled();
+
+  api.next(json(401, { detail: "Invalid token" }), token("new"), json(200, { ...student, bio: "New bio" }));
+  save();
+  await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/profile"));
+});
