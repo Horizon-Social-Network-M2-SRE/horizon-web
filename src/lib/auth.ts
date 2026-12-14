@@ -95,15 +95,32 @@ export async function register(input: RegisterInput): Promise<void> {
   await login(input.email, input.password);
 }
 
+/** The refresh got an answer, but neither a token nor a refusal (503: the session store is down). */
+export class RefreshError extends Error {
+  constructor(readonly response: Response) {
+    super(`Session refresh failed (${response.status})`);
+    this.name = "RefreshError";
+  }
+}
+
 /**
- * Gets a new access token from the refresh cookie: after a page reload, or after the redirect
- * back from Google (which signs in with the cookie only). Returns false when there is no session.
+ * Trades the refresh cookie for a new access token. Returns false only when the API refuses it
+ * (401): there is no session any more. An outage says nothing about the session, so the token is
+ * kept as it is and the error is thrown: RefreshError, or fetch's own error when there is no answer.
  */
-export async function restoreSession(): Promise<boolean> {
-  if (accessToken) return true;
-  const { data } = await api.POST("/auth/refresh");
+export async function refreshSession(): Promise<boolean> {
+  const { data, response } = await api.POST("/auth/refresh");
+  if (!data && response.status !== 401) throw new RefreshError(response);
   accessToken = data?.access_token ?? null;
   return accessToken !== null;
+}
+
+/**
+ * Gets an access token if there is none: after a page reload, or after the redirect back from
+ * Google (which signs in with the cookie only). Same result and errors as refreshSession.
+ */
+export async function restoreSession(): Promise<boolean> {
+  return accessToken ? true : refreshSession();
 }
 
 /** Whether the API has a Google client configured (the button is shown only then). */

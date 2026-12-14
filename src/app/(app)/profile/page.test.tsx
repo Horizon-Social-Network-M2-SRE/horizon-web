@@ -179,8 +179,9 @@ const sent = (requests: Request[]) =>
   requests.map((r) => `${r.method} ${new URL(r.url).pathname} ${r.headers.get("Authorization") ?? "-"}`);
 
 function renderInGate() {
+  // The page's own retry rule applies (a 503 is retried twice), without the waits between retries.
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })}>
       <SessionGate>
         <ProfilePage />
       </SessionGate>
@@ -213,4 +214,21 @@ test("a 401 that the refresh cannot fix goes to /login, without an error screen"
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(screen.queryByRole("alert")).toBeNull();
   expect(api.calls()).toHaveLength(3);
+});
+
+test("a 401 whose refresh answers 503 shows the error with Try again, not /login", async () => {
+  const api = mockApi(fetchMock);
+  const expired = () => json(401, { detail: "Invalid token" });
+  const down = () => json(503, { detail: "Sessions store unavailable" });
+  // The first try and its two automatic retries.
+  api.next(token("old"), expired(), down(), expired(), down(), expired(), down());
+  renderInGate();
+
+  expect((await screen.findByRole("alert")).textContent).toContain("Your profile could not be loaded.");
+  expect(router.replace).not.toHaveBeenCalled();
+
+  api.next(expired(), token("new"), json(200, student));
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("Sara Demo")).toBeTruthy();
+  expect(router.replace).not.toHaveBeenCalled();
 });
