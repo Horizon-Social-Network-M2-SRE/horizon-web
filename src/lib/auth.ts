@@ -7,15 +7,33 @@ import { api, baseUrl } from "./api/client";
 import type { components } from "./api/schema";
 
 let accessToken: string | null = null;
+const listeners = new Set<() => void>();
+
+/** Every change of the token goes through here, so `subscribeSession` hears signing in and out. */
+function setAccessToken(token: string | null): void {
+  if (token === accessToken) return;
+  accessToken = token;
+  for (const listener of listeners) listener();
+}
 
 /** The current access token, or null when signed out (or after a page reload). */
 export function getAccessToken(): string | null {
   return accessToken;
 }
 
+/**
+ * Calls `listener` when the session starts or ends (the token is set or forgotten). For
+ * `useSyncExternalStore`: parts of the page outside the signed-in gate, like the navigation, start
+ * their requests once there is a token. Returns the unsubscribe function.
+ */
+export function subscribeSession(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 /** Forgets the access token here only (no request): the API refused it, or the session ended. */
 export function clearSession(): void {
-  accessToken = null;
+  setAccessToken(null);
 }
 
 /** A failed sign-in. `status` is 401 for a wrong email or password, 422 for a malformed body. */
@@ -40,7 +58,7 @@ export async function login(email: string, password: string): Promise<void> {
   if (!data) {
     throw new LoginError(response.status);
   }
-  accessToken = data.access_token;
+  setAccessToken(data.access_token);
 }
 
 /**
@@ -49,7 +67,7 @@ export async function login(email: string, password: string): Promise<void> {
  */
 export async function logout(): Promise<void> {
   const token = accessToken;
-  accessToken = null;
+  setAccessToken(null);
   await api.POST("/auth/logout", {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
@@ -111,7 +129,7 @@ export class RefreshError extends Error {
 export async function refreshSession(): Promise<boolean> {
   const { data, response } = await api.POST("/auth/refresh");
   if (!data && response.status !== 401) throw new RefreshError(response);
-  accessToken = data?.access_token ?? null;
+  setAccessToken(data?.access_token ?? null);
   return accessToken !== null;
 }
 
@@ -159,5 +177,5 @@ export async function completeGoogleSignup(input: GoogleSignupInput): Promise<vo
   if (!data) {
     throw new RegisterError(response.status, firstDetail(error));
   }
-  accessToken = data.access_token;
+  setAccessToken(data.access_token);
 }

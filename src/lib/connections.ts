@@ -57,6 +57,19 @@ export async function fetchRequests(direction: Direction, cursor: string | undef
   return data;
 }
 
+/** Received requests counted for the badge: one page of the most the API gives (50). */
+export const PENDING_PAGE = 50;
+
+/** How many requests wait for the caller's answer, and whether there are more than one page. */
+export async function fetchPendingCount(): Promise<{ count: number; more: boolean }> {
+  const { data, response } = await api.GET("/connections/requests", {
+    params: { query: { direction: "received", limit: PENDING_PAGE } },
+    ...auth(),
+  });
+  if (!data) throw new ApiError(response.status, "GET /connections/requests");
+  return { count: data.items.length, more: data.nextCursor != null };
+}
+
 /** Accept or reject a request addressed to the caller. A 409 means it was already answered. */
 export async function answerRequest(connectionId: string, accept: boolean) {
   const { response } = await api.POST(accept ? "/connections/{connection_id}/accept" : "/connections/{connection_id}/reject", {
