@@ -435,6 +435,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Feed */
+        get: operations["get_feed_feed_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -575,6 +592,24 @@ export interface components {
              * @example Email already registered
              */
             detail: string;
+        };
+        /** FeedPage */
+        FeedPage: {
+            /**
+             * Items
+             * @description Newest first, each as `/posts` shows it
+             */
+            items: components["schemas"]["Post"][];
+            /**
+             * Cursor
+             * @description Position of the newest item, to pass as `since` on the next call (after a reconnect). The `since` given when there is nothing newer; null for an empty feed.
+             */
+            cursor: string | null;
+            /**
+             * Hasmore
+             * @description With `since`: newer posts remain, call again with this cursor
+             */
+            hasMore: boolean;
         };
         /**
          * GoogleSignupPending
@@ -2170,6 +2205,57 @@ export interface operations {
                 };
             };
             /** @description The id is not a post id */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_feed_feed_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description `cursor` of a previous page: only newer posts */
+                since?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedPage"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description limit outside 1..50, or a since not from /feed */
             422: {
                 headers: {
                     [name: string]: unknown;
