@@ -17,7 +17,7 @@ export function PeopleList({
 }: {
   status: "loading" | "error" | "empty" | "ready";
   emptyTitle: string;
-  emptyText: string;
+  emptyText: React.ReactNode;
   hasMore?: boolean;
   loadingMore?: boolean;
   onRetry?: () => void;

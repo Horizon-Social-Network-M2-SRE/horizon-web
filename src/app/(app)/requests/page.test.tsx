@@ -5,6 +5,38 @@ import type { components } from "@/lib/api/schema";
 import { json, mockApi } from "@/test/api-mock";
 import RequestsPage from "./page";
 
+// The tab lives in the address (?tab=). A small address bar: router.replace changes it, and the
+// page re-renders like with Next's router.
+const address = vi.hoisted(() => {
+  let search = "";
+  const listeners = new Set<() => void>();
+  return {
+    get: () => search,
+    set: (next: string) => {
+      search = next;
+      for (const listener of listeners) listener();
+    },
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    replace: vi.fn(),
+  };
+});
+vi.mock("next/navigation", async () => {
+  const { useSyncExternalStore } = await import("react");
+  return {
+    usePathname: () => "/requests",
+    useRouter: () => ({
+      replace: (url: string, options?: { scroll?: boolean }) => {
+        address.replace(url, options);
+        address.set(url.includes("?") ? url.slice(url.indexOf("?")) : "");
+      },
+    }),
+    useSearchParams: () => new URLSearchParams(useSyncExternalStore(address.subscribe, address.get)),
+  };
+});
+
 // The API client keeps a reference to fetch when it is created: the mock must exist first.
 const fetchMock = vi.hoisted(() => {
   const mock = vi.fn<typeof fetch>();
@@ -48,6 +80,8 @@ const toLina: Page["items"][number] = {
 
 beforeEach(() => {
   fetchMock.mockReset();
+  address.set("");
+  address.replace.mockReset();
 });
 afterEach(cleanup);
 
@@ -135,4 +169,93 @@ test("Show more asks for the next page with the cursor", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Show more" }));
   expect(await screen.findByText("Lina Haddad")).toBeTruthy();
   expect(new URL(api.calls()[1].url).searchParams.get("cursor")).toBe("k1");
+});
+
+// ---------- Connections tab (#54) ----------
+
+const withAmine: Page["items"][number] = {
+  id: "c3",
+  requesterId: "me",
+  addresseeId: "u3",
+  status: "accepted",
+  createdAt: "2026-12-11T09:00:00Z",
+  user: {
+    id: "u3",
+    firstName: "Amine",
+    lastName: "Gharbi",
+    userType: "staff",
+    adminRole: "Registrar",
+    connection: "connected",
+  },
+};
+
+test("Connections lists the accepted links, without buttons, and puts the tab in the address", async () => {
+  const api = mockApi(fetchMock);
+  api.next(json(200, page(fromSara)), json(200, page(withAmine)));
+  renderPage();
+  await screen.findByText("Sara Ben Ali");
+  fireEvent.click(screen.getByRole("button", { name: "Connections" }));
+
+  expect(await screen.findByText("Amine Gharbi")).toBeTruthy();
+  expect(screen.getByText("Staff, Registrar")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Connections" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.queryByRole("button", { name: /Accept|Reject/ })).toBeNull();
+  expect(new URL(api.calls()[1].url).pathname).toBe("/api/connections");
+  expect(address.replace).toHaveBeenCalledWith("/requests?tab=connections", { scroll: false });
+});
+
+test("?tab=connections opens on the Connections tab", async () => {
+  address.set("?tab=connections");
+  const api = mockApi(fetchMock);
+  api.next(json(200, page(withAmine)));
+  renderPage();
+  expect(await screen.findByText("Amine Gharbi")).toBeTruthy();
+  expect(api.calls()).toHaveLength(1);
+  expect(new URL(api.calls()[0].url).pathname).toBe("/api/connections");
+});
+
+test("an unknown ?tab= falls back to Received", async () => {
+  address.set("?tab=nope");
+  const api = mockApi(fetchMock);
+  api.next(json(200, page(fromSara)));
+  renderPage();
+  expect(await screen.findByText("Sara Ben Ali")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Received" }).getAttribute("aria-pressed")).toBe("true");
+});
+
+test("no connections yet: says so and links to People", async () => {
+  address.set("?tab=connections");
+  mockApi(fetchMock).next(json(200, page()));
+  renderPage();
+  expect(await screen.findByText("No connections yet.")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Find people to connect with" }).getAttribute("href")).toBe("/people");
+});
+
+test("Connections pages with Show more", async () => {
+  address.set("?tab=connections");
+  const api = mockApi(fetchMock);
+  api.next(json(200, { items: [withAmine], nextCursor: "k9" } satisfies Page), json(200, page({ ...withAmine, id: "c4", user: { ...withAmine.user, id: "u4", firstName: "Nour" } })));
+  renderPage();
+  fireEvent.click(await screen.findByRole("button", { name: "Show more" }));
+  expect(await screen.findByText("Nour Gharbi")).toBeTruthy();
+  expect(new URL(api.calls()[1].url).searchParams.get("cursor")).toBe("k9");
+});
+
+test("someone accepted on Received is in Connections without a reload", async () => {
+  const api = mockApi(fetchMock);
+  const saraConnected = { ...fromSara, status: "accepted" as const, user: { ...fromSara.user, connection: "connected" as const } };
+  api.next(
+    json(200, page(fromSara)), // Received
+    json(200, page()), // Connections, before the accept
+  );
+  renderPage();
+  await screen.findByText("Sara Ben Ali");
+  fireEvent.click(screen.getByRole("button", { name: "Connections" }));
+  expect(await screen.findByText("No connections yet.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Received" }));
+  api.next(json(200, { id: "c1", status: "accepted" }), json(200, page()), json(200, page(saraConnected)));
+  fireEvent.click(await screen.findByRole("button", { name: "Accept the request of Sara Ben Ali" }));
+  expect(await screen.findByText("No request to answer.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Connections" }));
+  expect(await screen.findByText("Sara Ben Ali")).toBeTruthy();
 });

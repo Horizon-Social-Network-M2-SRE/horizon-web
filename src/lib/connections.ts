@@ -65,3 +65,10 @@ export async function answerRequest(connectionId: string, accept: boolean) {
   });
   if (!response.ok && response.status !== 409) throw new ApiError(response.status, "answering a request");
 }
+
+/** One page of the caller's accepted connections, newest first (each with the other person). */
+export async function fetchConnections(cursor: string | undefined) {
+  const { data, response } = await api.GET("/connections", { params: { query: { cursor } }, ...auth() });
+  if (!data) throw new ApiError(response.status, "GET /connections");
+  return data;
+}
