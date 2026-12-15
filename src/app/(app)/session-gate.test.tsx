@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Activity } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -18,8 +19,11 @@ const fetchMock = vi.hoisted(() => {
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
+let queryClient = new QueryClient();
+
 // A block body: mockReset() returns the mock, and a function returned from beforeEach runs as a cleanup.
 beforeEach(() => {
+  queryClient = new QueryClient();
   fetchMock.mockReset();
   router.replace.mockReset();
   clearSession();
@@ -36,15 +40,20 @@ test("a 401 that the refresh cannot fix sends the signed-in page to /login", asy
     json(401, { detail: "No refresh token" }),
   );
   render(
-    <SessionGate>
-      <p>Signed-in page</p>
-    </SessionGate>,
+    <QueryClientProvider client={queryClient}>
+      <SessionGate>
+        <p>Signed-in page</p>
+      </SessionGate>
+    </QueryClientProvider>,
   );
   expect(await screen.findByText("Signed-in page")).toBeTruthy();
 
+  queryClient.setQueryData(["feed"], "posts of this account");
   await withSession((headers) => api.GET("/users/me", { headers }));
 
   expect(router.replace).toHaveBeenCalledWith("/login");
+  // Nothing of this account is left for the next one to sign in on this tab.
+  expect(queryClient.getQueryData(["feed"])).toBeUndefined();
   expect(calls.calls().map((r) => new URL(r.url).pathname)).toEqual([
     "/api/auth/refresh",
     "/api/users/me",
@@ -54,9 +63,11 @@ test("a 401 that the refresh cannot fix sends the signed-in page to /login", asy
 
 const renderGate = () =>
   render(
-    <SessionGate>
-      <p>Signed-in page</p>
-    </SessionGate>,
+    <QueryClientProvider client={queryClient}>
+      <SessionGate>
+        <p>Signed-in page</p>
+      </SessionGate>
+    </QueryClientProvider>,
   );
 
 test("at startup, a refused refresh (401) goes to /login", async () => {
@@ -89,9 +100,11 @@ test("the outage screen is gone when the layout is shown again after signing in 
   // Next keeps the signed-in layout hidden (React Activity), state included, while on /login.
   const layout = (mode: "visible" | "hidden") => (
     <Activity mode={mode}>
-      <SessionGate>
-        <p>Signed-in page</p>
-      </SessionGate>
+      <QueryClientProvider client={queryClient}>
+        <SessionGate>
+          <p>Signed-in page</p>
+        </SessionGate>
+      </QueryClientProvider>
     </Activity>
   );
   mockApi(fetchMock).next(

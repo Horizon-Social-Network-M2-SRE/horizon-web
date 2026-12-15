@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -13,6 +14,7 @@ import { setSessionEndHandler } from "@/lib/session";
  */
 export function SessionGate({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -22,9 +24,11 @@ export function SessionGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setSessionEndHandler(() => {
       setReady(false);
+      // As on Sign out: the next account on this tab must not see this one's feed or profile.
+      queryClient.clear();
       router.replace("/login");
     });
-  }, [router]);
+  }, [router, queryClient]);
 
   useEffect(() => {
     let active = true;
