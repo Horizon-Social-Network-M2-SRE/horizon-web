@@ -22,7 +22,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      <main className={`mx-auto w-full max-w-2xl flex-1 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] py-6 sm:py-8 ${hasTabBar ? "pb-24 sm:pb-8" : ""}`}>
+      <main className={`mx-auto w-full max-w-2xl flex-1 lg:has-data-wide:max-w-[1180px] lg:has-data-wide:pl-[max(2rem,env(safe-area-inset-left))] lg:has-data-wide:pr-[max(2rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] py-6 sm:py-8 ${hasTabBar ? "pb-24 sm:pb-8" : ""}`}>
         <SessionGate>{children}</SessionGate>
       </main>
       <TabBar />

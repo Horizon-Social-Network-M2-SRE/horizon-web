@@ -50,4 +50,4 @@ Gold is never decoration: one gold action per view.
 
 ## Layout
 
-Content width 1180px; gutters 16px (phone) / 32px. Landing: sky, horizon band, feed and people search side by side (stacked on phones), the four steps along a line, Horizon facts, closing navy section with "Join Horizon." in the logo's colours. Focus: 2px gold outline, 3px offset. Selection: gold.
+Content width 1180px; gutters 16px (phone) / 32px. Signed-in pages: one 672px column; a page marked `data-wide` (the feed, with Find people on its right) takes the 1180px from the `lg` breakpoint up, and shows the feed only below it. Landing: sky, horizon band, feed and people search side by side (stacked on phones), the four steps along a line, Horizon facts, closing navy section with "Join Horizon." in the logo's colours. Focus: 2px gold outline, 3px offset. Selection: gold.
