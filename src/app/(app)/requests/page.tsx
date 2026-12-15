@@ -1,18 +1,48 @@
 "use client";
 
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import { PeopleList } from "@/components/people/people-list";
 import { PageHeading } from "@/components/ui/page-heading";
 import { PersonRow } from "@/components/ui/person-row";
-import { ApiError, answerRequest, detail, type Direction, fetchRequests, fullName } from "@/lib/connections";
+import {
+  ApiError,
+  answerRequest,
+  type ConnectionsPage,
+  detail,
+  fetchConnections,
+  fetchRequests,
+  fullName,
+} from "@/lib/connections";
 
-type Item = Awaited<ReturnType<typeof fetchRequests>>["items"][number];
+type Item = ConnectionsPage["items"][number];
 
-const TABS: { direction: Direction; label: string }[] = [
-  { direction: "received", label: "Received" },
-  { direction: "sent", label: "Sent" },
+/** The tabs, and the `?tab=` value of each: the pending requests both ways, and the accepted links. */
+type Tab = "received" | "sent" | "connections";
+const TABS: { tab: Tab; label: string }[] = [
+  { tab: "received", label: "Received" },
+  { tab: "sent", label: "Sent" },
+  { tab: "connections", label: "Connections" },
 ];
+const isTab = (value: string | null): value is Tab => TABS.some((t) => t.tab === value);
+
+const EMPTY: Record<Tab, { title: string; text: React.ReactNode }> = {
+  received: { title: "No request to answer.", text: "When someone asks to connect, you can accept or reject it here." },
+  sent: { title: "No request waiting.", text: "The requests you send from People wait here until the other person answers." },
+  connections: {
+    title: "No connections yet.",
+    text: (
+      <>
+        Once connected, their posts reach your feed and yours reach theirs.{" "}
+        <Link href="/people" className="font-bold text-navy underline underline-offset-4">
+          Find people to connect with
+        </Link>
+      </>
+    ),
+  },
+};
 
 // Same rule as the profile and search pages: retry only what may pass a moment later, twice at most.
 const retryable = (failures: number, error: Error) =>
@@ -91,56 +121,83 @@ function SentRow({ item }: { item: Item }) {
   );
 }
 
-export default function RequestsPage() {
-  const [direction, setDirection] = useState<Direction>("received");
-  const requests = useInfiniteQuery({
-    queryKey: ["connections", "requests", direction],
-    queryFn: ({ pageParam }) => fetchRequests(direction, pageParam),
+/** Someone the caller is connected with: nothing to press. */
+function ConnectionRow({ item }: { item: Item }) {
+  return (
+    <PersonRow name={fullName(item.user)} type={item.user.userType} detail={detail(item.user)} avatarUrl={item.user.avatarUrl} />
+  );
+}
+
+const ROW: Record<Tab, (props: { item: Item }) => React.ReactNode> = {
+  received: ReceivedRow,
+  sent: SentRow,
+  connections: ConnectionRow,
+};
+
+function RequestsTabs() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const asked = searchParams.get("tab");
+  const tab: Tab = isTab(asked) ? asked : "received";
+
+  const list = useInfiniteQuery({
+    // Under ["connections"]: an Accept refreshes the Connections tab too.
+    queryKey: tab === "connections" ? ["connections", "list"] : ["connections", "requests", tab],
+    queryFn: ({ pageParam }) => (tab === "connections" ? fetchConnections(pageParam) : fetchRequests(tab, pageParam)),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     retry: retryable,
   });
-  const items = requests.data?.pages.flatMap((page) => page.items) ?? [];
-  const status = requests.isPending ? "loading" : requests.isError ? "error" : items.length === 0 ? "empty" : "ready";
-  const Row = direction === "received" ? ReceivedRow : SentRow;
+  const items = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const status = list.isPending ? "loading" : list.isError ? "error" : items.length === 0 ? "empty" : "ready";
+  const Row = ROW[tab];
+
+  // The tab is in the address (?tab=connections), so it can be linked to and survives a reload.
+  const show = (next: Tab) => router.replace(next === "received" ? pathname : `${pathname}?tab=${next}`, { scroll: false });
 
   return (
-    <section aria-labelledby="requests-title">
-      <PageHeading id="requests-title">Requests</PageHeading>
-      <div role="group" aria-label="Which requests" className="mt-6 flex gap-2">
-        {TABS.map((tab) => (
+    <>
+      <div role="group" aria-label="Which list" className="mt-6 flex flex-wrap gap-2">
+        {TABS.map(({ tab: value, label }) => (
           <button
-            key={tab.direction}
+            key={value}
             type="button"
-            aria-pressed={direction === tab.direction}
-            onClick={() => setDirection(tab.direction)}
-            className={`press min-h-11 rounded-full px-5 font-bold ${
-              direction === tab.direction ? "bg-navy text-white" : "text-navy ring-1 ring-navy"
-            }`}
+            aria-pressed={tab === value}
+            onClick={() => show(value)}
+            className={`press min-h-11 rounded-full px-5 font-bold ${tab === value ? "bg-navy text-white" : "text-navy ring-1 ring-navy"}`}
           >
-            {tab.label}
+            {label}
           </button>
         ))}
       </div>
       <div className="mt-6">
         <PeopleList
           status={status}
-          emptyTitle={direction === "received" ? "No request to answer." : "No request waiting."}
-          emptyText={
-            direction === "received"
-              ? "When someone asks to connect, you can accept or reject it here."
-              : "The requests you send from People wait here until the other person answers."
-          }
-          hasMore={requests.hasNextPage}
-          loadingMore={requests.isFetchingNextPage}
-          onRetry={() => requests.refetch()}
-          onShowMore={() => requests.fetchNextPage()}
+          emptyTitle={EMPTY[tab].title}
+          emptyText={EMPTY[tab].text}
+          hasMore={list.hasNextPage}
+          loadingMore={list.isFetchingNextPage}
+          onRetry={() => list.refetch()}
+          onShowMore={() => list.fetchNextPage()}
         >
           {items.map((item) => (
             <Row key={item.id} item={item} />
           ))}
         </PeopleList>
       </div>
+    </>
+  );
+}
+
+export default function RequestsPage() {
+  return (
+    <section aria-labelledby="requests-title">
+      <PageHeading id="requests-title">Requests</PageHeading>
+      {/* useSearchParams needs a Suspense boundary: the static shell renders the heading only. */}
+      <Suspense fallback={null}>
+        <RequestsTabs />
+      </Suspense>
     </section>
   );
 }
