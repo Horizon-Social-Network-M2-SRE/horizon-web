@@ -614,18 +614,17 @@ export interface components {
              */
             text: string;
         };
-        /** Post */
+        /**
+         * Post
+         * @description A post with its author. The same shape wherever a post appears (``/posts``, the feed of #49).
+         */
         Post: {
             /**
              * Id
              * @example 6b0b8e4c90f036645dc31e47
              */
             id: string;
-            /**
-             * Authorid
-             * @example 6b0b8e4c90f036645dc31e47
-             */
-            authorId: string;
+            author: components["schemas"]["PostAuthor"];
             /** Text */
             text: string;
             /**
@@ -633,6 +632,23 @@ export interface components {
              * Format: date-time
              */
             createdAt: string;
+        };
+        /**
+         * PostAuthor
+         * @description Who wrote a post, as a post shows it: enough for a name and an avatar, no extra request.
+         */
+        PostAuthor: {
+            /**
+             * Id
+             * @example 6b0b8e4c90f036645dc31e47
+             */
+            id: string;
+            /** Firstname */
+            firstName: string;
+            /** Lastname */
+            lastName: string;
+            /** Avatarurl */
+            avatarUrl?: string | null;
         };
         /**
          * ProfileUpdate
@@ -1548,7 +1564,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
             /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
             503: {
@@ -1653,7 +1671,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
             /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
             503: {
@@ -1761,7 +1781,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
             /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
             503: {
@@ -1828,7 +1850,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
             /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
             503: {
@@ -1902,7 +1926,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
             /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
             503: {
@@ -1976,7 +2002,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
             /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
             503: {
@@ -2028,7 +2056,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
             /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
             503: {
@@ -2072,12 +2102,23 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            /** @description The account no longer exists */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description text missing, empty once trimmed, or over 1000 characters */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
             /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
             503: {
@@ -2133,7 +2174,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
             /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
             503: {
