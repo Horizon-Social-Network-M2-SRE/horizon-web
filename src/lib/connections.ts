@@ -2,6 +2,7 @@
 import { api } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { getAccessToken } from "@/lib/auth";
+import { withSession } from "@/lib/session";
 
 export type Person = components["schemas"]["ConnectionItem"]["user"];
 export type ConnectionsPage = components["schemas"]["ConnectionsPage"];
@@ -41,7 +42,7 @@ export const fullName = (person: Pick<Person, "firstName" | "lastName">) => `${p
  * waiting for the caller or a connection, so the caller reads the link again rather than assume.
  */
 export async function sendRequest(userId: string): Promise<"sent" | "exists"> {
-  const { response } = await api.POST("/connections", { body: { userId }, ...auth() });
+  const { response } = await withSession((headers) => api.POST("/connections", { body: { userId }, headers }));
   if (response.status === 409) return "exists";
   if (!response.ok) throw new ApiError(response.status, "POST /connections");
   return "sent";
