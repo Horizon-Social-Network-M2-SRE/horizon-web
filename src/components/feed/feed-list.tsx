@@ -5,6 +5,7 @@ import { useEffect, useRef } from "react";
 import { Avatar } from "@/components/brand/brand";
 import { PeopleList } from "@/components/people/people-list";
 import { ApiError, fullName } from "@/lib/connections";
+import { useLiveFeed } from "@/lib/feed-live";
 import { type Feed, FEED_KEY, FIRST_LIMIT, MAX_LIMIT, type Post, readFeed } from "@/lib/feed";
 
 // Same rule as the other pages: retry only what may pass a moment later, twice at most.
@@ -33,6 +34,7 @@ function PostRow({ post }: { post: Post }) {
 
 /** The posts of the caller and their connections, newest first. */
 export function FeedList() {
+  useLiveFeed(); // S3-08: keeps FEED_KEY current without a manual refresh
   const queryClient = useQueryClient();
   // The first post that "Show more" added: the focus goes there once, as the button may be gone.
   const focusNext = useRef<string | null>(null);
