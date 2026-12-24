@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Alfa_Slab_One, Figtree } from "next/font/google";
 import "./globals.css";
 import { Providers } from "./providers";
+import { ServiceWorker } from "./service-worker";
 
 // Heavy slab, the closest open face to the letters of the Horizon logo: headlines only.
 const slab = Alfa_Slab_One({
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${slab.variable} ${figtree.variable} h-full`}>
       <body className="flex min-h-full flex-col">
         <Providers>{children}</Providers>
+        <ServiceWorker />
       </body>
     </html>
   );
