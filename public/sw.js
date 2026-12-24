@@ -3,8 +3,12 @@
 // brand images and the offline page. It never touches the API (/api), the live feed socket (/ws),
 // RSC data, pages, or any request that carries a token: those always go to the network, so nothing
 // personal is ever stored here. Registered in production builds only (src/app/service-worker.tsx).
+//
+// Registered as /sw.js?v=<build id>: each deploy is a new worker with its own cache, filled again on
+// install (the offline page included), and activate deletes every older horizon-* cache.
 
-const CACHE = "horizon-static-v1";
+const VERSION = new URL(self.location.href).searchParams.get("v") || "unversioned";
+const CACHE = `horizon-static-${VERSION}`;
 const OFFLINE_URL = "/offline";
 const ICONS = ["/icons/icon-192.png", "/icons/icon-512.png"];
 
@@ -60,9 +64,9 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      for (const key of await caches.keys()) {
-        if (key.startsWith("horizon-") && key !== CACHE) await caches.delete(key);
-      }
+      // The previous builds' files and offline pages: this version no longer uses them.
+      const stale = (await caches.keys()).filter((key) => key.startsWith("horizon-") && key !== CACHE);
+      await Promise.all(stale.map((key) => caches.delete(key)));
       await self.clients.claim();
     })(),
   );
@@ -75,15 +79,20 @@ self.addEventListener("fetch", (event) => {
 
   if (request.mode === "navigate") {
     // Pages are never cached: the network, or the offline page when there is no network.
-    event.respondWith(fetch(request).catch(async () => (await caches.match(OFFLINE_URL)) || Response.error()));
+    event.respondWith(fetch(request).catch(async () => (await fromThisVersion(OFFLINE_URL)) || Response.error()));
     return;
   }
 
   if (isStaticAsset(url)) event.respondWith(cacheFirst(request));
 });
 
+/** Looks only in this build's cache, never in an older one that activate has not deleted yet. */
+async function fromThisVersion(request) {
+  return (await caches.open(CACHE)).match(request);
+}
+
 async function cacheFirst(request) {
-  const cached = await caches.match(request);
+  const cached = await fromThisVersion(request);
   if (cached) return cached;
   const response = await fetch(request);
   // Same origin only (anything else is left alone above), so an ok answer is this app's own file.
