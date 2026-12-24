@@ -20,6 +20,9 @@ export const metadata: Metadata = {
   title: { default: "Horizon Social Network", template: "%s | Horizon" },
   description:
     "Horizon University's own social network: find students, teachers and staff by major, speciality or office, connect, and follow your campus in a live feed.",
+  // Added to the home screen from Safari: its own window, the short name under the icon. The icon
+  // itself is app/apple-icon.png (the apple-touch-icon link), the manifest comes from app/manifest.ts.
+  appleWebApp: { capable: true, title: "Horizon", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
