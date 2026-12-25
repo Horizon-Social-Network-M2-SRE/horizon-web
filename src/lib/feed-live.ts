@@ -1,8 +1,8 @@
 // Live feed updates over the API's WebSocket (S3-08, backend README "Live feed").
 //
 // A signed-in client opens /ws (same origin, through the gateway) and is nudged on every new
-// post: {"type": "feed.post", ...} or {"type": "resync"} after a gap on this replica. Either one
-// is just a nudge, not the post itself: catch up with GET /feed?since=<cursor> (app/lib/feed.ts),
+// post: a LiveEvent of the contract (S3-09), "feed.post", or "resync" after a gap on this replica.
+// Either one is just a nudge, not the post itself: catch up with GET /feed?since=<cursor> (app/lib/feed.ts),
 // which also deduplicates a nudge sent twice by a retried fan-out.
 //
 // Disable the socket with NEXT_PUBLIC_FEED_LIVE_WS=false: the feed then only polls, which is also
@@ -13,6 +13,7 @@
 
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import type { components } from "@/lib/api/schema";
 import { getAccessToken, refreshSession, subscribeSession } from "@/lib/auth";
 import { catchUpFeed, FEED_KEY, type Feed } from "@/lib/feed";
 
@@ -24,6 +25,22 @@ const INITIAL_BACKOFF_MS = 1_000;
 const MAX_BACKOFF_MS = 30_000;
 // The handshake close code for a missing, invalid or expired token (backend README "Live feed").
 const UNAUTHORIZED_CLOSE_CODE = 4401;
+
+type LiveEvent = components["schemas"]["LiveEvent"];
+// Every event type of the contract. An event added or renamed there fails the build here, once the
+// client is regenerated, until this file handles it.
+const LIVE_EVENT_TYPES: Record<LiveEvent["type"], true> = { "feed.post": true, resync: true };
+
+/** Checked at run time too: an api newer than this page can send an event it does not know. */
+function isLiveEvent(message: unknown): message is LiveEvent {
+  return (
+    typeof message === "object" &&
+    message !== null &&
+    "type" in message &&
+    typeof message.type === "string" &&
+    Object.hasOwn(LIVE_EVENT_TYPES, message.type)
+  );
+}
 
 function wsUrl(): string {
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -79,13 +96,13 @@ export function useLiveFeed(): void {
         catchUp(queryClient); // whatever happened while it was closed
       };
       ws.onmessage = (event) => {
-        let message: { type?: string };
+        let message: unknown;
         try {
-          message = JSON.parse(event.data as string) as { type?: string };
+          message = JSON.parse(event.data as string);
         } catch {
-          return; // not JSON, or not the shape we know: ignore rather than crash the page
+          return; // not JSON: ignore rather than crash the page
         }
-        if (message.type === "feed.post" || message.type === "resync") catchUp(queryClient);
+        if (isLiveEvent(message)) catchUp(queryClient);
       };
       ws.onclose = (event) => {
         if (socket !== ws) return; // superseded by a newer attempt already

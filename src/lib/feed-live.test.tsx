@@ -9,6 +9,7 @@ import { useLiveFeed } from "@/lib/feed-live";
 import { json, mockApi } from "@/test/api-mock";
 
 type FeedPageBody = components["schemas"]["FeedPage"];
+type LiveEvent = components["schemas"]["LiveEvent"];
 type LoginBody = components["schemas"]["TokenResponse"];
 
 const fetchMock = vi.hoisted(() => {
@@ -50,6 +51,15 @@ const post = (id: string, minute: number) => ({
 });
 const page = (items: ReturnType<typeof post>[], cursor: string | null, hasMore = false) =>
   json(200, { items, cursor, hasMore } satisfies FeedPageBody);
+
+/** A message as the api sends it, checked against the contract. */
+const message = (event: LiveEvent) => ({ data: JSON.stringify(event) });
+const feedPost: LiveEvent = {
+  type: "feed.post",
+  postId: "6b0b8e4c90f036645dc31e47",
+  authorId: "6b0b8e4c90f036645dc31e48",
+  createdAt: "2026-12-15T10:03:00.123000Z",
+};
 
 beforeEach(() => {
   fetchMock.mockReset();
@@ -103,7 +113,7 @@ test("a feed.post nudge reads only what is newer and adds it at the top", async 
   expect(queryClient.getQueryData<Feed>(FEED_KEY)?.posts.map((p) => p.id)).toEqual(["p2", "p1"]);
 
   api.next(page([post("p3", 3)], "c3"));
-  FakeWebSocket.instances[0]!.onmessage?.({ data: JSON.stringify({ type: "feed.post" }) });
+  FakeWebSocket.instances[0]!.onmessage?.(message(feedPost));
   await waitFor(() => expect(queryClient.getQueryData<Feed>(FEED_KEY)?.cursor).toBe("c3"));
   expect(queryClient.getQueryData<Feed>(FEED_KEY)?.posts.map((p) => p.id)).toEqual(["p3", "p2", "p1"]);
 });
@@ -119,10 +129,22 @@ test("a duplicate nudge (retried fan-out) does not duplicate the post", async ()
   await waitFor(() => expect(queryClient.getQueryData<Feed>(FEED_KEY)?.cursor).toBe("c2"));
 
   api.next(page([post("p2", 2)], "c2")); // the same post the API already gave (cursor unchanged)
-  FakeWebSocket.instances[0]!.onmessage?.({ data: JSON.stringify({ type: "resync" }) });
+  FakeWebSocket.instances[0]!.onmessage?.(message({ type: "resync" }));
   await waitFor(() => expect(api.calls()).toHaveLength(3)); // login + two catch-up reads
   expect(queryClient.getQueryData<Feed>(FEED_KEY)?.posts.map((p) => p.id)).toEqual(["p2", "p1"]);
 });
+
+test.each(["not json", "null", "[]", '"feed.post"', "{}", '{"type":"post.liked"}', '{"type":"toString"}'])(
+  "ignores a message outside the contract: %s",
+  async (data) => {
+    const api = mockApi(fetchMock);
+    await signIn(api);
+    mount(client());
+
+    expect(() => FakeWebSocket.instances[0]!.onmessage?.({ data })).not.toThrow();
+    expect(api.calls()).toHaveLength(1); // the login only: no catch-up read
+  },
+);
 
 test("a close reconnects after a backoff and polls meanwhile", async () => {
   vi.useFakeTimers();
