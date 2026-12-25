@@ -1,8 +1,10 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/brand/brand";
+import { Comments } from "@/components/feed/comments";
+import { PostActions } from "@/components/feed/post-actions";
 import { PeopleList } from "@/components/people/people-list";
 import { ApiError, fullName } from "@/lib/connections";
 import { useLiveFeed } from "@/lib/feed-live";
@@ -14,9 +16,10 @@ const retryable = (failures: number, error: Error) =>
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
 
-/** One post: its author, when it was published, and the text with its line breaks. */
+/** One post: its author, when it was published, the text with its line breaks, its likes and comments. */
 function PostRow({ post }: { post: Post }) {
   const name = fullName(post.author);
+  const [commentsOpen, setCommentsOpen] = useState(false);
   return (
     // tabIndex -1: "Show more" moves the focus here (the outline is drawn inside, the list clips it).
     <li id={`post-${post.id}`} tabIndex={-1} className="flex gap-3.5 border-b border-line p-5 -outline-offset-2 last:border-b-0 sm:px-6">
@@ -27,6 +30,8 @@ function PostRow({ post }: { post: Post }) {
           {dateFormat.format(new Date(post.createdAt))}
         </time>
         <p className="mt-2.5 max-w-[60ch] leading-relaxed break-words whitespace-pre-line text-ink">{post.text}</p>
+        <PostActions post={post} commentsOpen={commentsOpen} onToggleComments={() => setCommentsOpen((open) => !open)} />
+        {commentsOpen && <Comments postId={post.id} />}
       </div>
     </li>
   );
