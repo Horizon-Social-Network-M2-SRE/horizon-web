@@ -69,7 +69,7 @@ function CommentRow({ postId, comment, mine, onDeleted }: { postId: string; comm
             onClick={() => setConfirming(true)}
             className="press -ml-2 mt-1 min-h-11 rounded-full px-2 text-sm font-semibold text-ink-muted hover:text-alert"
           >
-            Delete<span className="sr-only"> your comment</span>
+            Delete <span className="sr-only">your comment</span>
           </button>
         )}
         {mine && confirming && (
