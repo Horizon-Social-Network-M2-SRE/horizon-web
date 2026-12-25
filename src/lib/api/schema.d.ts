@@ -1135,6 +1135,49 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /**
+         * FeedPostEvent
+         * @description A new post in the reader's feed. Read it with `GET /feed?since=<cursor>`. The same event can
+         *     arrive twice: deduplicate by `postId`.
+         */
+        FeedPostEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "feed.post";
+            /**
+             * Postid
+             * @example 6b0b8e4c90f036645dc31e47
+             */
+            postId: string;
+            /**
+             * Authorid
+             * @example 6b0b8e4c90f036645dc31e47
+             */
+            authorId: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+        };
+        /**
+         * ResyncEvent
+         * @description Events may have been missed: catch up with `GET /feed?since=<cursor>`.
+         */
+        ResyncEvent: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "resync";
+        };
+        /**
+         * LiveEvent
+         * @description Every message `/ws` sends.
+         */
+        LiveEvent: components["schemas"]["FeedPostEvent"] | components["schemas"]["ResyncEvent"];
     };
     responses: never;
     parameters: never;
@@ -1235,6 +1278,24 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Too many requests from this client in the current window: retry after Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     login_auth_login_post: {
@@ -1275,6 +1336,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many requests from this client in the current window: retry after Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
@@ -2153,6 +2223,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many requests from this client in the current window: retry after Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
