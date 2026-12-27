@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/brand/brand";
 import { Comments } from "@/components/feed/comments";
 import { PostActions } from "@/components/feed/post-actions";
+import { ShareButton, SharedOriginal } from "@/components/feed/share";
 import { PeopleList } from "@/components/people/people-list";
 import { ApiError, fullName } from "@/lib/connections";
 import { useLiveFeed } from "@/lib/feed-live";
@@ -27,11 +28,18 @@ function PostRow({ post }: { post: Post }) {
       <Avatar name={name} src={post.author.avatarUrl} className="size-11" />
       <div className="min-w-0 flex-1">
         <p className="font-bold break-words text-ink">{name}</p>
+        {post.sharedFrom && <p className="text-sm text-ink-muted">shared a post</p>}
         <time dateTime={post.createdAt} className="text-sm text-ink-muted">
           {dateFormat.format(new Date(post.createdAt))}
         </time>
-        <p className="mt-2.5 max-w-[60ch] leading-relaxed break-words whitespace-pre-line text-ink">{post.text}</p>
+        {post.text && (
+          <p className="mt-2.5 max-w-[60ch] leading-relaxed break-words whitespace-pre-line text-ink">{post.text}</p>
+        )}
+        {post.sharedFrom && (
+          <SharedOriginal post={post.sharedFrom} date={dateFormat.format(new Date(post.sharedFrom.createdAt))} />
+        )}
         <PostActions post={post} commentsOpen={commentsOpen} onToggleComments={() => setCommentsOpen((open) => !open)} />
+        <ShareButton postId={post.id} />
         {commentsOpen && <Comments postId={post.id} />}
       </div>
     </li>
