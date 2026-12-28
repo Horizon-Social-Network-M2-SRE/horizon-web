@@ -6,6 +6,10 @@
 //
 // Exits 0 with a warning while the backend has not published its contract yet (S1-06 backend),
 // unless OPENAPI_STRICT=1.
+//
+// No need to run it by hand after a backend contract change: .github/workflows/api-client-sync.yml
+// runs it every day (or from Actions > api-client-sync > Run workflow) and opens the regeneration PR.
+// Before regenerating by hand anyway, say so on the Trello card, so it is not done twice.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const DEFAULT_URL =

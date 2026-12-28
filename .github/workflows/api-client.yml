@@ -5,6 +5,8 @@ name: api-client
 on:
   pull_request:
     branches: [main]
+  # Started by api-client-sync.yml on its branch: its PR gets no pull_request event.
+  workflow_dispatch:
   push:
     branches: [main]
 
