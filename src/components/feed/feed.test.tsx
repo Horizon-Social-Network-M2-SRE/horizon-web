@@ -24,6 +24,9 @@ const postNumber = (n: number): Post => ({
   author: { id: "u1", firstName: "Sara", lastName: "Ben Ali", avatarUrl: null },
   text: `Post number ${n}`,
   createdAt: new Date(START + n * 60_000).toISOString(),
+  likeCount: 0,
+  commentCount: 0,
+  likedByMe: false,
 });
 /** An answer of GET /feed with posts `from` down to `to`, newest first. */
 const feed = (from: number, to: number) =>
