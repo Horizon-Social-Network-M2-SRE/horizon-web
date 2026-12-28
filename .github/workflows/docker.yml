@@ -4,6 +4,8 @@ name: docker
 # start as a non-root user and serve the app on port 3000.
 on:
   pull_request:
+  # Started by api-client-sync.yml on its branch: its PR gets no pull_request event.
+  workflow_dispatch:
   push:
     branches: [main]
 

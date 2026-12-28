@@ -3,6 +3,8 @@ name: commitlint
 on:
   pull_request:
     branches: [main]
+  # Started by api-client-sync.yml on its branch: its PR gets no pull_request event.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -26,6 +28,6 @@ jobs:
       - name: Check every commit of the pull request
         run: >
           npx commitlint
-          --from ${{ github.event.pull_request.base.sha }}
-          --to ${{ github.event.pull_request.head.sha }}
+          --from ${{ github.event.pull_request.base.sha || 'origin/main' }}
+          --to ${{ github.event.pull_request.head.sha || 'HEAD' }}
           --verbose
