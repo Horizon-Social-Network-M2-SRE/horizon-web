@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Horizon Backend",
-    "version": "2.0.0"
+    "version": "2.1.0"
   },
   "paths": {
     "/health": {
@@ -140,12 +140,12 @@
               }
             }
           },
-          "422": {
-            "description": "Validation Error",
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -160,12 +160,12 @@
               }
             }
           },
-          "503": {
-            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+          "422": {
+            "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -212,12 +212,12 @@
               }
             }
           },
-          "422": {
-            "description": "Validation Error",
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -232,12 +232,12 @@
               }
             }
           },
-          "503": {
-            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+          "422": {
+            "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -574,6 +574,16 @@
               }
             }
           },
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "409": {
             "description": "Email already registered",
             "content": {
@@ -590,16 +600,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -710,22 +710,22 @@
               }
             }
           },
-          "422": {
-            "description": "q missing, empty (also once spaces, hyphens and apostrophes are removed) or over 50 characters; unknown type; limit outside 1..50; cursor not from a previous page",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "q missing, empty (also once spaces, hyphens and apostrophes are removed) or over 50 characters; unknown type; limit outside 1..50; cursor not from a previous page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -781,8 +781,8 @@
               }
             }
           },
-          "404": {
-            "description": "The account no longer exists",
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
             "content": {
               "application/json": {
                 "schema": {
@@ -791,8 +791,8 @@
               }
             }
           },
-          "503": {
-            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+          "404": {
+            "description": "The account no longer exists",
             "content": {
               "application/json": {
                 "schema": {
@@ -865,6 +865,16 @@
               }
             }
           },
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
             "description": "The account no longer exists",
             "content": {
@@ -881,16 +891,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -971,6 +971,16 @@
               }
             }
           },
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
             "description": "No user with this id",
             "content": {
@@ -987,16 +997,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -1048,6 +1048,16 @@
               }
             }
           },
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
             "description": "No user with this id",
             "content": {
@@ -1074,16 +1084,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -1161,22 +1161,22 @@
               }
             }
           },
-          "422": {
-            "description": "limit outside 1..50, or a cursor that is not an id",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "limit outside 1..50, or a cursor that is not an id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -1233,6 +1233,16 @@
               }
             }
           },
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "403": {
             "description": "The caller sent this request: only the person asked can answer",
             "content": {
@@ -1269,16 +1279,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -1335,6 +1335,16 @@
               }
             }
           },
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "403": {
             "description": "The caller sent this request: only the person asked can answer",
             "content": {
@@ -1371,16 +1381,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -1476,22 +1476,22 @@
               }
             }
           },
-          "422": {
-            "description": "limit outside 1..50, or a cursor that is not an id",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
           "503": {
             "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "limit outside 1..50, or a cursor that is not an id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -1538,6 +1538,16 @@
               }
             }
           },
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
             "description": "The account no longer exists",
             "content": {
@@ -1560,16 +1570,6 @@
           },
           "429": {
             "description": "Too many requests from this client in the current window: retry after Retry-After",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
             "content": {
               "application/json": {
                 "schema": {
@@ -1635,6 +1635,16 @@
               }
             }
           },
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
             "description": "No post with this id that the caller may read (only its author and their connections)",
             "content": {
@@ -1651,16 +1661,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -1734,8 +1734,90 @@
               }
             }
           },
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
             "description": "limit outside 1..50, or a since not from /feed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/posts/{post_id}/like": {
+      "put": {
+        "tags": [
+          "interactions"
+        ],
+        "summary": "Like",
+        "description": "Like a post. Liking it again changes nothing and answers the same.",
+        "operationId": "like_posts__post_id__like_put",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$",
+              "examples": [
+                "6b0b8e4c90f036645dc31e47"
+              ],
+              "title": "Post Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LikeState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No post with this id that the caller may read (only its author and their connections)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The id is not a post id",
             "content": {
               "application/json": {
                 "schema": {
@@ -1746,6 +1828,106 @@
           },
           "503": {
             "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client in the current window: retry after Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "interactions"
+        ],
+        "summary": "Unlike",
+        "description": "Remove the caller's like. Without one, nothing changes and the answer is the same.",
+        "operationId": "unlike_posts__post_id__like_delete",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$",
+              "examples": [
+                "6b0b8e4c90f036645dc31e47"
+              ],
+              "title": "Post Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LikeState"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No post with this id that the caller may read (only its author and their connections)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The id is not a post id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client in the current window: retry after Retry-After",
             "content": {
               "application/json": {
                 "schema": {
@@ -2130,6 +2312,26 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "LikeState": {
+        "properties": {
+          "likeCount": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Likecount"
+          },
+          "likedByMe": {
+            "type": "boolean",
+            "title": "Likedbyme"
+          }
+        },
+        "type": "object",
+        "required": [
+          "likeCount",
+          "likedByMe"
+        ],
+        "title": "LikeState",
+        "description": "A post's likes after the call, as `Post` shows them."
+      },
       "Me": {
         "properties": {
           "id": {
@@ -2182,6 +2384,21 @@
             "type": "string",
             "format": "date-time",
             "title": "Createdat"
+          },
+          "likeCount": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Likecount"
+          },
+          "commentCount": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Commentcount"
+          },
+          "likedByMe": {
+            "type": "boolean",
+            "title": "Likedbyme",
+            "description": "Whether the caller likes this post"
           }
         },
         "type": "object",
@@ -2189,7 +2406,10 @@
           "id",
           "author",
           "text",
-          "createdAt"
+          "createdAt",
+          "likeCount",
+          "commentCount",
+          "likedByMe"
         ],
         "title": "Post",
         "description": "A post with its author. The same shape wherever a post appears (``/posts``, the feed of #49)."
@@ -3494,9 +3714,9 @@
         "$ref": "#/components/schemas/LiveEvent"
       },
       "closeCodes": {
-        "1001": "The api is shutting down: reconnect",
+        "4401": "Token missing, invalid or expired: refresh it, reconnect, catch up",
         "1013": "This replica cannot reach Redis: retry later",
-        "4401": "Token missing, invalid or expired: refresh it, reconnect, catch up"
+        "1001": "The api is shutting down: reconnect"
       }
     }
   }

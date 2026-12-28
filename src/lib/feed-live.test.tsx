@@ -48,6 +48,9 @@ const post = (id: string, minute: number) => ({
   author: { id: "u1", firstName: "Sara", lastName: "Ben Ali", avatarUrl: null },
   text: `Post ${id}`,
   createdAt: new Date(Date.parse("2026-12-15T10:00:00Z") + minute * 60_000).toISOString(),
+  likeCount: 0,
+  commentCount: 0,
+  likedByMe: false,
 });
 const page = (items: ReturnType<typeof post>[], cursor: string | null, hasMore = false) =>
   json(200, { items, cursor, hasMore } satisfies FeedPageBody);
