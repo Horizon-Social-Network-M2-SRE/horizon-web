@@ -9,6 +9,7 @@ import { PeopleList } from "@/components/people/people-list";
 import { ApiError, fullName } from "@/lib/connections";
 import { useLiveFeed } from "@/lib/feed-live";
 import { type Feed, FEED_KEY, FIRST_LIMIT, MAX_LIMIT, type Post, readFeed } from "@/lib/feed";
+import { countsOf } from "@/lib/interactions";
 
 // Same rule as the other pages: retry only what may pass a moment later, twice at most.
 const retryable = (failures: number, error: Error) =>
@@ -52,8 +53,18 @@ export function FeedList() {
   });
   const more = useMutation({
     mutationFn: () => readFeed(queryClient, MAX_LIMIT),
-    onSuccess: (longer) => {
-      const shown = new Set(queryClient.getQueryData<Feed>(FEED_KEY)?.posts.map((post) => post.id));
+    // The posts as they were when the read started: a mutation is not stopped by cancelQueries.
+    onMutate: () => ({ before: new Set(queryClient.getQueryData<Feed>(FEED_KEY)?.posts) }),
+    onSuccess: (read, _variables, context) => {
+      const cached = queryClient.getQueryData<Feed>(FEED_KEY)?.posts ?? [];
+      // A post changed since then (liked, unliked, commented) keeps its newer counters.
+      const changed = new Map(cached.filter((post) => !context.before.has(post)).map((post) => [post.id, post]));
+      const posts = read.posts.map((post) => {
+        const newer = changed.get(post.id);
+        return newer ? { ...post, ...countsOf(newer) } : post;
+      });
+      const longer = { ...read, posts };
+      const shown = new Set(cached.map((post) => post.id));
       // The last run of posts not shown yet: newer ones may have arrived at the top meanwhile.
       const lastShown = longer.posts.findLastIndex((post) => shown.has(post.id));
       focusNext.current = longer.posts[lastShown + 1]?.id ?? null;

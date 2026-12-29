@@ -182,6 +182,36 @@ test("liking a post that was deleted says the post is gone", async () => {
   expect(heart().getAttribute("aria-pressed")).toBe("false");
 });
 
+test("a like made while Show more is loading stays when the longer feed arrives", async () => {
+  // 20 posts fill the first read, so Show more is offered; p1 is the one liked.
+  const others = (n: number) =>
+    Array.from({ length: n }, (_, i): Post => ({ ...post(), id: `p${i + 2}`, text: `Other post ${i + 2}` }));
+  const longer = held();
+  routes["GET /feed"] = (request) =>
+    new URL(request.url).searchParams.get("limit") === "50"
+      ? longer.answer
+      : json(200, { items: [post({ likeCount: 3 }), ...others(19)], cursor: "f1", hasMore: true });
+  routes["PUT /posts/p1/like"] = () => json(200, { likeCount: 4, likedByMe: true } satisfies LikeState);
+  const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+  render(
+    <QueryClientProvider client={client}>
+      <FeedList />
+    </QueryClientProvider>,
+  );
+  const p1Heart = () => within(document.getElementById("post-p1")!).getByRole("button", { name: /likes?, like this post/ });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Show more" }));
+  await waitFor(() => expect(requests().some((r) => new URL(r.url).searchParams.get("limit") === "50")).toBe(true));
+  fireEvent.click(p1Heart());
+  await waitFor(() => expect(p1Heart().textContent).toContain("4"));
+
+  // The longer feed was read before the like was saved: it still has the old counters of p1.
+  await longer.release(json(200, { items: [post({ likeCount: 3 }), ...others(24)], cursor: "f2", hasMore: false }));
+  await screen.findByText("Other post 25");
+  expect(p1Heart().getAttribute("aria-pressed")).toBe("true");
+  expect(p1Heart().textContent).toContain("4");
+});
+
 // Comments
 
 test("comments open oldest first, 20 at a time, and Show more comments reads the next page", async () => {
