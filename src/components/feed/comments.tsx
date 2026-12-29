@@ -8,6 +8,7 @@ import { Avatar } from "@/components/brand/brand";
 import { ApiError, fullName } from "@/lib/connections";
 import {
   addComment,
+  type Comment,
   COMMENT_MAX_LENGTH,
   commentLength,
   deleteComment,
@@ -15,7 +16,6 @@ import {
   interactionMessage,
   updatePost,
 } from "@/lib/interactions";
-import type { Comment } from "@/lib/interactions-types";
 import { useComments } from "@/lib/use-interactions";
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });

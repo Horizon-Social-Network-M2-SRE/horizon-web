@@ -4,8 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { FeedList } from "@/components/feed/feed-list";
 import { clearSession } from "@/lib/auth";
 import type { Post } from "@/lib/feed";
-import { retryAfterSeconds } from "@/lib/interactions";
-import type { Comment, CommentsPage, LikeState, PostCounts } from "@/lib/interactions-types";
+import { type Comment, type CommentsPage, type LikeState, type PostCounts, retryAfterSeconds } from "@/lib/interactions";
 import { json } from "@/test/api-mock";
 
 // The API client keeps a reference to fetch when it is created: the mock must exist first.
@@ -18,14 +17,11 @@ const fetchMock = vi.hoisted(() => {
 const ME = { id: "u-me", firstName: "Nesrine", lastName: "Demo", avatarUrl: null };
 const SARA = { id: "u-sara", firstName: "Sara", lastName: "Ben Ali", avatarUrl: null };
 
-/** A post as the API sends it; `counts` are the fields of backend #73, left out to test an older API. */
-const post = (counts?: Partial<PostCounts>): Post => ({
-  id: "p1",
-  author: SARA,
-  text: "Exam room changed to B12",
-  createdAt: "2026-12-20T09:00:00Z",
-  ...counts,
-});
+const BASE = { id: "p1", author: SARA, text: "Exam room changed to B12", createdAt: "2026-12-20T09:00:00Z" };
+/** A post as the contract sends it, with the counters of backend #73. */
+const post = (counts?: Partial<PostCounts>): Post => ({ ...BASE, likeCount: 0, commentCount: 0, likedByMe: false, ...counts });
+/** A post from an API deployed before #73, which does not send the counters at all. */
+const olderPost = () => BASE as Post;
 const comment = (n: number, author = SARA): Comment => ({
   id: `c${n}`,
   postId: "p1",
@@ -82,7 +78,7 @@ const commentTexts = () => screen.queryAllByText(/^Comment number/).map((node) =
 // The post card
 
 test("a post without the new fields shows 0 likes, 0 comments and an unpressed heart", async () => {
-  showFeed(post());
+  showFeed(olderPost());
 
   await screen.findByText("Exam room changed to B12");
   expect(heart().getAttribute("aria-pressed")).toBe("false");
