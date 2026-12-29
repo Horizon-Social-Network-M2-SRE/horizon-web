@@ -1,14 +1,17 @@
-// Likes and comments on posts (S4-04), from the contract in horizon-backend #73.
-//
-// The routes are not in openapi.json yet, so the typed client cannot call them: these calls use
-// fetch with the same base URL, cookie and session handling (withSession: one refresh on a 401).
-// Once the contract is published, switch them to `api.PUT(...)` etc. and drop interactions-types.ts.
+// Likes and comments on posts (S4-04), through the typed client generated from the backend
+// contract (horizon-backend #73). Every call goes through withSession: one refresh on a 401.
 import type { InfiniteData, QueryClient } from "@tanstack/react-query";
-import { baseUrl } from "@/lib/api/client";
+import { api } from "@/lib/api/client";
+import type { components } from "@/lib/api/schema";
 import { ApiError } from "@/lib/connections";
 import { type Feed, FEED_KEY, type Post } from "@/lib/feed";
-import type { Comment, CommentsPage, LikeState, NewComment, PostCounts } from "@/lib/interactions-types";
 import { withSession } from "@/lib/session";
+
+export type Comment = components["schemas"]["Comment"];
+export type CommentsPage = components["schemas"]["CommentsPage"];
+export type LikeState = components["schemas"]["LikeState"];
+/** The counters of a post: how many likes and comments, and whether I like it. */
+export type PostCounts = Pick<Post, "likeCount" | "commentCount" | "likedByMe">;
 
 /** Same limit as the API: 1 to 500 characters once trimmed, counted like posts (an emoji is one). */
 export const COMMENT_MAX_LENGTH = 500;
@@ -17,12 +20,12 @@ export const COMMENTS_PAGE = 20;
 
 export const commentsKey = (postId: string) => ["posts", postId, "comments"] as const;
 
-/** A post as the feed keeps it: the counters may be missing while the API does not send them yet. */
-type CountedPost = Post & Partial<PostCounts>;
-
-/** The post's counters, with safe defaults for an API that does not send them yet. */
+/**
+ * The post's counters. The contract always sends them; the defaults keep the feed working against
+ * an API deployed before #73, which does not.
+ */
 export function countsOf(post: Post): PostCounts {
-  const counted = post as CountedPost;
+  const counted = post as Partial<PostCounts>;
   return {
     likeCount: counted.likeCount ?? 0,
     commentCount: counted.commentCount ?? 0,
@@ -55,7 +58,7 @@ export function retryAfterSeconds(header: string | null, now = Date.now()): numb
   return Number.isNaN(at) ? undefined : Math.max(0, Math.ceil((at - now) / 1000));
 }
 
-/** FastAPI's 422: {"detail": "..."} or {"detail": [{"msg": "..."}]}. */
+/** FastAPI's 422 (HTTPValidationError): {"detail": [{"msg": "..."}]}, or {"detail": "..."}. */
 function validationDetail(body: unknown): string | undefined {
   const detail = (body as { detail?: unknown } | null)?.detail;
   if (typeof detail === "string") return detail;
@@ -64,48 +67,53 @@ function validationDetail(body: unknown): string | undefined {
   return typeof msg === "string" ? msg.replace(/^Value error, /, "") : undefined;
 }
 
-/** One call with the session's token, answered as a Response or thrown as an InteractionError. */
-async function call(method: "GET" | "PUT" | "POST" | "DELETE", path: string, body?: NewComment) {
-  const what = `${method} ${path.split("?")[0]}`;
-  const { response } = await withSession(async (headers) => ({
-    response: await fetch(
-      new Request(`${baseUrl}${path}`, {
-        method,
-        credentials: "include",
-        headers: body ? { ...headers, "Content-Type": "application/json" } : headers,
-        body: body ? JSON.stringify(body) : undefined,
-      }),
-    ),
-  }));
-  if (response.ok) return response;
-  const reason = response.status === 422 ? validationDetail(await response.json().catch(() => null)) : undefined;
-  throw new InteractionError(response.status, what, retryAfterSeconds(response.headers.get("Retry-After")), reason);
+/** The InteractionError for an answer that was not a success. */
+function refusal(response: Response, error: unknown, what: string): InteractionError {
+  const reason = response.status === 422 ? validationDetail(error) : undefined;
+  return new InteractionError(response.status, what, retryAfterSeconds(response.headers.get("Retry-After")), reason);
 }
-
-const postPath = (postId: string) => `/posts/${encodeURIComponent(postId)}`;
 
 /** Like (true) or unlike (false). Both are idempotent: the answer is the post's state after it. */
 export async function setLike(postId: string, liked: boolean): Promise<LikeState> {
-  const response = await call(liked ? "PUT" : "DELETE", `${postPath(postId)}/like`);
-  return (await response.json()) as LikeState;
+  const options = { params: { path: { post_id: postId } } };
+  const { data, error, response } = await withSession((headers) =>
+    liked
+      ? api.PUT("/posts/{post_id}/like", { ...options, headers })
+      : api.DELETE("/posts/{post_id}/like", { ...options, headers }),
+  );
+  if (!data) throw refusal(response, error, `${liked ? "PUT" : "DELETE"} /posts/{post_id}/like`);
+  return data;
 }
 
 /** One page of a post's comments, oldest first. */
 export async function fetchComments(postId: string, cursor?: string): Promise<CommentsPage> {
-  const query = new URLSearchParams({ limit: String(COMMENTS_PAGE) });
-  if (cursor) query.set("cursor", cursor);
-  const response = await call("GET", `${postPath(postId)}/comments?${query}`);
-  return (await response.json()) as CommentsPage;
+  const { data, error, response } = await withSession((headers) =>
+    api.GET("/posts/{post_id}/comments", {
+      params: { path: { post_id: postId }, query: cursor ? { limit: COMMENTS_PAGE, cursor } : { limit: COMMENTS_PAGE } },
+      headers,
+    }),
+  );
+  if (!data) throw refusal(response, error, "GET /posts/{post_id}/comments");
+  return data;
 }
 
 export async function addComment(postId: string, text: string): Promise<Comment> {
-  const response = await call("POST", `${postPath(postId)}/comments`, { text: text.trim() });
-  return (await response.json()) as Comment;
+  const { data, error, response } = await withSession((headers) =>
+    api.POST("/posts/{post_id}/comments", { params: { path: { post_id: postId } }, body: { text: text.trim() }, headers }),
+  );
+  if (!data) throw refusal(response, error, "POST /posts/{post_id}/comments");
+  return data;
 }
 
 /** Only the comment's author may delete it (403 otherwise). */
 export async function deleteComment(postId: string, commentId: string): Promise<void> {
-  await call("DELETE", `${postPath(postId)}/comments/${encodeURIComponent(commentId)}`);
+  const { error, response } = await withSession((headers) =>
+    api.DELETE("/posts/{post_id}/comments/{comment_id}", {
+      params: { path: { post_id: postId, comment_id: commentId } },
+      headers,
+    }),
+  );
+  if (!response.ok) throw refusal(response, error, "DELETE /posts/{post_id}/comments/{comment_id}");
 }
 
 /** Change one post of the cached feed; the rest of the feed is left as it is. */
