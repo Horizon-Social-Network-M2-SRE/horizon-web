@@ -521,6 +521,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/posts/{post_id}/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Share
+         * @description Share a post as a simple repost, with no text of its own. It reaches the feeds like any post, and
+         *     the caller's connections see the original in it. Sharing a repost shares its original, for those who may
+         *     read that original: a post travels one hop beyond its author's connections, never further.
+         */
+        post: operations["share_posts__post_id__share_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -716,6 +738,11 @@ export interface components {
              * @description With `since`: newer posts remain, call again with this cursor
              */
             hasMore: boolean;
+            /**
+             * Older
+             * @description Position of the oldest item, to pass as `before` for the next older page (Show more). Null when no older post remains in the feed, and always null with `since`.
+             */
+            older: string | null;
         };
         /**
          * GoogleSignupPending
@@ -777,6 +804,25 @@ export interface components {
             text: string;
         };
         /**
+         * OriginalPost
+         * @description The post a repost points at. No counters: they are on the original itself.
+         */
+        OriginalPost: {
+            /**
+             * Id
+             * @example 6b0b8e4c90f036645dc31e47
+             */
+            id: string;
+            author: components["schemas"]["PostAuthor"];
+            /** Text */
+            text: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+        };
+        /**
          * Post
          * @description A post with its author. The same shape wherever a post appears (``/posts``, the feed of #49).
          */
@@ -803,6 +849,8 @@ export interface components {
              * @description Whether the caller likes this post
              */
             likedByMe: boolean;
+            /** @description The original, when this post is a repost (its own `text` is then empty); null otherwise */
+            sharedFrom: components["schemas"]["OriginalPost"] | null;
         };
         /**
          * PostAuthor
@@ -2445,6 +2493,8 @@ export interface operations {
                 limit?: number;
                 /** @description `cursor` of a previous page: only newer posts */
                 since?: string | null;
+                /** @description `older` of a previous page: only older posts */
+                before?: string | null;
             };
             header?: never;
             path?: never;
@@ -2470,7 +2520,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description limit outside 1..50, or a since not from /feed */
+            /** @description limit outside 1..50, a since or before not from /feed, or since and before together */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2810,6 +2860,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    share_posts__post_id__share_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Already shared by the caller: the existing repost */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A repost whose original the caller may not read: only its author and their connections can share it */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description No post with this id that the caller may read (only its author and their connections) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The id is not a post id */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Too many requests from this client in the current window: retry after Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */

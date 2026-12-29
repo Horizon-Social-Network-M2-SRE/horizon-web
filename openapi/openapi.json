@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Horizon Backend",
-    "version": "2.2.0"
+    "version": "2.5.0"
   },
   "paths": {
     "/health": {
@@ -1711,6 +1711,25 @@
               "title": "Since"
             },
             "description": "`cursor` of a previous page: only newer posts"
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`older` of a previous page: only older posts",
+              "title": "Before"
+            },
+            "description": "`older` of a previous page: only older posts"
           }
         ],
         "responses": {
@@ -1735,7 +1754,7 @@
             }
           },
           "422": {
-            "description": "limit outside 1..50, or a since not from /feed",
+            "description": "limit outside 1..50, a since or before not from /feed, or since and before together",
             "content": {
               "application/json": {
                 "schema": {
@@ -2252,6 +2271,118 @@
           }
         }
       }
+    },
+    "/posts/{post_id}/share": {
+      "post": {
+        "tags": [
+          "interactions"
+        ],
+        "summary": "Share",
+        "description": "Share a post as a simple repost, with no text of its own. It reaches the feeds like any post, and\nthe caller's connections see the original in it. Sharing a repost shares its original, for those who may\nread that original: a post travels one hop beyond its author's connections, never further.",
+        "operationId": "share_posts__post_id__share_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "post_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$",
+              "examples": [
+                "6b0b8e4c90f036645dc31e47"
+              ],
+              "title": "Post Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Already shared by the caller: the existing repost",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Post"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A repost whose original the caller may not read: only its author and their connections can share it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No post with this id that the caller may read (only its author and their connections)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The id is not a post id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests from this client in the current window: retry after Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sessions store (Redis) unavailable: retry after the Retry-After delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2642,13 +2773,26 @@
             "type": "boolean",
             "title": "Hasmore",
             "description": "With `since`: newer posts remain, call again with this cursor"
+          },
+          "older": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Older",
+            "description": "Position of the oldest item, to pass as `before` for the next older page (Show more). Null when no older post remains in the feed, and always null with `since`."
           }
         },
         "type": "object",
         "required": [
           "items",
           "cursor",
-          "hasMore"
+          "hasMore",
+          "older"
         ],
         "title": "FeedPage"
       },
@@ -2771,6 +2915,39 @@
         "title": "NewPost",
         "description": "A plain-text post."
       },
+      "OriginalPost": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{24}$",
+            "title": "Id",
+            "examples": [
+              "6b0b8e4c90f036645dc31e47"
+            ]
+          },
+          "author": {
+            "$ref": "#/components/schemas/PostAuthor"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "author",
+          "text",
+          "createdAt"
+        ],
+        "title": "OriginalPost",
+        "description": "The post a repost points at. No counters: they are on the original itself."
+      },
       "Post": {
         "properties": {
           "id": {
@@ -2807,6 +2984,17 @@
             "type": "boolean",
             "title": "Likedbyme",
             "description": "Whether the caller likes this post"
+          },
+          "sharedFrom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OriginalPost"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The original, when this post is a repost (its own `text` is then empty); null otherwise"
           }
         },
         "type": "object",
@@ -2817,7 +3005,8 @@
           "createdAt",
           "likeCount",
           "commentCount",
-          "likedByMe"
+          "likedByMe",
+          "sharedFrom"
         ],
         "title": "Post",
         "description": "A post with its author. The same shape wherever a post appears (``/posts``, the feed of #49)."

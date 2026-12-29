@@ -27,6 +27,7 @@ const postNumber = (n: number): Post => ({
   likeCount: 0,
   commentCount: 0,
   likedByMe: false,
+  sharedFrom: null,
 });
 /** An answer of GET /feed with posts `from` down to `to`, newest first. */
 const feed = (from: number, to: number) =>
@@ -34,8 +35,9 @@ const feed = (from: number, to: number) =>
     items: Array.from({ length: from - to + 1 }, (_, i) => postNumber(from - i)),
     cursor: "c",
     hasMore: false,
+    older: null,
   } satisfies FeedPageBody);
-const emptyFeed = () => json(200, { items: [], cursor: null, hasMore: false } satisfies FeedPageBody);
+const emptyFeed = () => json(200, { items: [], cursor: null, hasMore: false, older: null } satisfies FeedPageBody);
 
 beforeEach(() => {
   fetchMock.mockReset();
@@ -80,7 +82,7 @@ test("says it is loading, then shows the posts in the order of the API, with aut
 test("shows the author's photo when there is one", async () => {
   const avatarUrl = "https://cdn.example/sara.png";
   const post = { ...postNumber(1), author: { ...postNumber(1).author, avatarUrl } };
-  mockApi(fetchMock).next(json(200, { items: [post], cursor: "c", hasMore: false } satisfies FeedPageBody));
+  mockApi(fetchMock).next(json(200, { items: [post], cursor: "c", hasMore: false, older: null } satisfies FeedPageBody));
   renderFeed();
 
   await screen.findByText("Post number 1");
