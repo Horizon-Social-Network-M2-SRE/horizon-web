@@ -7,6 +7,14 @@ name: api-client-sync
 # A pull request opened with GITHUB_TOKEN does not start the pull_request workflows. workflow_dispatch
 # is the one event GITHUB_TOKEN may start, so this workflow starts the checks itself on the branch:
 # they report on the PR's head commit like on any PR. The PR still needs a human review to merge.
+#
+# A contract change can break code that uses the types (test fixtures, pages): the run type-checks the
+# whole project and lists those files in the PR. People fix them by pushing to the branch; once the
+# branch holds a commit the bot did not make, the workflow no longer rewrites it: it warns and waits
+# until that PR is merged or closed.
+#
+# Opening the PR needs Settings > Actions > General > "Allow GitHub Actions to create and approve pull
+# requests". Without it the run ends with a warning and the link to open the PR by hand.
 on:
   schedule:
     - cron: "17 5 * * *" # every day at 05:17 UTC
@@ -24,6 +32,7 @@ concurrency:
 env:
   BRANCH: chore/api-client-sync
   ISSUE: "75"
+  BOT_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
 
 jobs:
   sync:
@@ -50,17 +59,37 @@ jobs:
           npm run api:generate
           npm run typecheck:api
 
+      - name: Type-check the whole project against the new client
+        # Not a failure here: the files that break are listed in the PR, for people to fix on the branch.
+        id: types
+        run: |
+          if npx tsc --noEmit -p tsconfig.json > tsc.log 2>&1; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::The new client breaks the type check in: $(grep -oE '^[^(]+\.tsx?' tsc.log | sort -u | tr '\n' ' ')"
+            { echo "### Type errors with the new client"; echo '```'; head -n 40 tsc.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Compare with main and with the open regeneration branch
         id: diff
         run: |
+          remote=""
+          if git fetch --quiet origin "$BRANCH" 2>/dev/null; then remote="$(git rev-parse FETCH_HEAD)"; fi
+          echo "remote=$remote" >> "$GITHUB_OUTPUT"
           if [ -z "$(git status --porcelain -- openapi src/lib/api)" ]; then
             echo "change=none" >> "$GITHUB_OUTPUT"
             echo "The committed client already matches horizon-backend main." >> "$GITHUB_STEP_SUMMARY"
-          elif git fetch --quiet origin "$BRANCH" 2>/dev/null \
-            && git diff --quiet FETCH_HEAD -- openapi src/lib/api; then
+          elif [ -n "$remote" ] && git diff --quiet "$remote" -- openapi src/lib/api; then
             # Same files as the branch already pushed: no new commit, so no re-run and no dismissed review.
             echo "change=pushed" >> "$GITHUB_OUTPUT"
             echo "\`$BRANCH\` already holds this regeneration." >> "$GITHUB_STEP_SUMMARY"
+          elif [ -n "$remote" ] && git log --format='%ae' "origin/main..$remote" | grep -qvxF "$BOT_EMAIL"; then
+            # People pushed fixes to the open regeneration PR: never force-push over their work.
+            echo "change=held" >> "$GITHUB_OUTPUT"
+            msg="\`$BRANCH\` has commits the workflow did not make, so it was not rewritten for this newer contract. Merge or close that pull request; the next run then picks up the newer contract."
+            echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::$msg"
           else
             echo "change=new" >> "$GITHUB_OUTPUT"
             { echo "### Client changes"; echo '```'; git diff --stat -- openapi src/lib/api; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
@@ -68,15 +97,22 @@ jobs:
 
       - name: Push the regeneration branch
         if: steps.diff.outputs.change == 'new'
+        env:
+          REMOTE: ${{ steps.diff.outputs.remote }}
         run: |
           version="$(node -p "require('./openapi/openapi.json').info.version")"
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.email "$BOT_EMAIL"
           git switch --force-create "$BRANCH"
           git add openapi src/lib/api
           git commit --message "chore(web): regenerate the API client for contract $version (#$ISSUE)"
-          # The branch belongs to this workflow: each run rebuilds it from main.
-          git push --force origin "$BRANCH"
+          # Only bot commits on the branch (checked above): it is rebuilt from main. The lease fails the
+          # push if someone pushed between the check and now.
+          if [ -n "$REMOTE" ]; then
+            git push --force-with-lease="$BRANCH:$REMOTE" origin "$BRANCH"
+          else
+            git push origin "$BRANCH"
+          fi
 
       - name: Start the checks on the branch
         if: steps.diff.outputs.change == 'new'
@@ -89,20 +125,38 @@ jobs:
 
       - name: Open the pull request
         # Also when the branch was pushed by an earlier run that could not open it.
-        if: steps.diff.outputs.change != 'none'
+        if: steps.diff.outputs.change == 'new' || steps.diff.outputs.change == 'pushed'
         env:
           GH_TOKEN: ${{ github.token }}
+          TYPES_OK: ${{ steps.types.outputs.ok }}
+          CHANGE: ${{ steps.diff.outputs.change }}
         run: |
           version="$(node -p "require('./openapi/openapi.json').info.version")"
-          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
-            echo "Updated the open pull request from \`$BRANCH\`." >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "Regenerated by the api-client-sync workflow (\`npm run api:sync && npm run api:generate\`) after horizon-backend main published contract ${version}. The bot's commit only changes \`openapi/\` and \`src/lib/api/\`; the checks were started by the workflow."
+            echo
+            if [ "$TYPES_OK" = "true" ]; then
+              echo "The whole project type-checks with the new client."
+            else
+              echo "**The new types break these files**; fix them on this branch before merging:"
+              echo
+              grep -oE '^[^(]+\.tsx?' tsc.log | sort -u | sed 's/^/- /'
+              echo
+              echo "Push the fixes to \`$BRANCH\`. From your first commit on, the workflow stops rewriting the branch; a newer contract waits until this PR is merged or closed."
+            fi
+          } > pr-body.md
+          number="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')"
+          if [ -n "$number" ]; then
+            if [ "$CHANGE" = "new" ]; then
+              gh pr edit "$number" --title "chore(web): regenerate the API client for contract ${version} (#$ISSUE)" --body-file pr-body.md
+            fi
+            echo "Updated the open pull request #$number from \`$BRANCH\`." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          body="Regenerated by the api-client-sync workflow (\`npm run api:sync && npm run api:generate\`) after horizon-backend main published contract ${version}. Only \`openapi/\` and \`src/lib/api/\` change; the checks were started by the workflow. Review what the new types change for the pages, then merge. Do not push to this branch: the next run rebuilds it from main."
           if ! gh pr create --base main --head "$BRANCH" \
-            --title "chore(web): regenerate the API client for contract ${version} (#$ISSUE)" --body "$body"; then
+            --title "chore(web): regenerate the API client for contract ${version} (#$ISSUE)" --body-file pr-body.md; then
+            # Not a red run: the branch and its checks are there; a person opens the PR from the link.
             url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/main...${BRANCH}?expand=1"
-            echo "Could not open the pull request. Open it here: $url" >> "$GITHUB_STEP_SUMMARY"
-            echo "::error::GitHub Actions may not create pull requests in this repository (Settings > Actions > General). Open it by hand: $url"
-            exit 1
+            echo "Could not open the pull request (Settings > Actions > General > \"Allow GitHub Actions to create and approve pull requests\" is off). Open it here: $url" >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::GitHub Actions may not create pull requests in this repository. Open it by hand: $url"
           fi
