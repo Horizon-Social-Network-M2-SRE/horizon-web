@@ -51,9 +51,10 @@ const post = (id: string, minute: number) => ({
   likeCount: 0,
   commentCount: 0,
   likedByMe: false,
+  sharedFrom: null,
 });
 const page = (items: ReturnType<typeof post>[], cursor: string | null, hasMore = false) =>
-  json(200, { items, cursor, hasMore } satisfies FeedPageBody);
+  json(200, { items, cursor, hasMore, older: null } satisfies FeedPageBody);
 
 /** A message as the api sends it, checked against the contract. */
 const message = (event: LiveEvent) => ({ data: JSON.stringify(event) });
