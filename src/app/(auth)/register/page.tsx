@@ -8,7 +8,7 @@ import { AuthFrame } from "@/components/brand/auth-frame";
 import { GoogleSignIn } from "@/components/brand/google-button";
 import { ROLE_FIELD, RoleSwitch, USER_TYPES, type UserType } from "@/components/brand/roles";
 import { WaitNotice } from "@/components/ui/wait-notice";
-import { LoginError, register, RegisterError, type RegisterInput } from "@/lib/auth";
+import { login, LoginError, register, RegisterError, type RegisterInput } from "@/lib/auth";
 import { useWait, type WaitText } from "@/lib/use-wait";
 import {
   fieldInput,
@@ -49,16 +49,20 @@ function errorMessage(err: Error): string {
   if (err instanceof RegisterError && err.status === 422) {
     return err.detail ? `Check the form: ${err.detail}` : "Check the form and try again.";
   }
-  if (err instanceof LoginError) {
-    // The account exists; only the automatic sign-in failed.
-    return "Your account was created. Please sign in.";
-  }
   return "Registration failed. Please try again.";
 }
 
+/** The account exists, and only signing in failed: no answer, a server error, or a changed email or password. */
+function signInMessage(err: Error, createdEmail: string): string {
+  if (err instanceof LoginError && err.status === 401) {
+    return `Incorrect email or password. Your account was created with ${createdEmail}.`;
+  }
+  return "Your account was created, but signing in did not work. Please try again.";
+}
+
 /** The 429, which can also come after the account was created: register and sign-in are counted together. */
-function waitText(err: LoginError | RegisterError): WaitText {
-  if (err instanceof RegisterError) return { reason: TOO_MANY_ATTEMPTS };
+function waitText(created: boolean): WaitText {
+  if (!created) return { reason: TOO_MANY_ATTEMPTS };
   return {
     reason: `Your account was created. ${TOO_MANY_ATTEMPTS}`,
     next: "You can continue",
@@ -107,6 +111,8 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The email of the account once it exists and signing in failed: from then on the form only signs in.
+  const [createdEmail, setCreatedEmail] = useState<string | null>(null);
   const { wait, waiting, start, clear } = useWait();
   const role = ROLE_FIELD[userType];
   // Shown once the person leaves the field (not on the first letter typed), or after sending.
@@ -128,22 +134,41 @@ export default function RegisterPage() {
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
-  const signUp = useMutation({
-    mutationFn: register,
-    // replace, not push: Back from the feed should not return to the register form.
-    onSuccess: () => router.replace("/feed"),
-    onError: (err) => {
-      if ((err instanceof LoginError || err instanceof RegisterError) && err.retryAfter) {
-        return start(err.retryAfter, waitText(err));
-      }
-      setError(errorMessage(err));
+  // replace, not push: Back from the feed should not return to the register form.
+  const openFeed = () => router.replace("/feed");
+
+  const signIn = useMutation({
+    mutationFn: (input: { email: string; password: string }) => login(input.email, input.password),
+    onSuccess: openFeed,
+    onError: (err, input) => {
+      // Set here and not after the 201, so the form does not change when all goes well.
+      const created = createdEmail ?? input.email;
+      setCreatedEmail(created);
+      if (err instanceof LoginError && err.retryAfter) return start(err.retryAfter, waitText(true));
+      setError(signInMessage(err, created));
     },
   });
 
+  const signUp = useMutation({
+    mutationFn: register,
+    onSuccess: (_, { email, password }) => signIn.mutate({ email, password }),
+    onError: (err) => {
+      if (err instanceof RegisterError && err.retryAfter) return start(err.retryAfter, waitText(false));
+      setError(errorMessage(err));
+    },
+  });
+  const pending = signUp.isPending || signIn.isPending;
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (waiting) return;
+    if (waiting || pending) return;
     clear();
+    if (createdEmail) {
+      const message = validateCredentials(email, password);
+      setError(message);
+      if (!message) signIn.mutate({ email, password });
+      return;
+    }
     const input = toRegisterInput(new FormData(event.currentTarget), userType);
 
     const empty = [input.firstName, input.lastName, field.trim()].includes("");
@@ -161,52 +186,56 @@ export default function RegisterPage() {
   const invalid = (value: string) => (missing && !value.trim()) || undefined;
 
   return (
-    <AuthFrame title="Join Horizon." width="max-w-[640px]">
+    <AuthFrame title={createdEmail ? "Almost there." : "Join Horizon."} width="max-w-[640px]">
       <form onSubmit={handleSubmit} noValidate className={`${formPanel} flex flex-col gap-6`}>
-        <GoogleSignIn label="Sign up with Google" note="With your @horizon-tech.tn or @horizon-university.tn account." />
-        <RoleSwitch value={userType} onChange={setUserType} idPrefix="register-role" legend="I am a" />
+        {!createdEmail && (
+          <>
+            <GoogleSignIn label="Sign up with Google" note="With your @horizon-tech.tn or @horizon-university.tn account." />
+            <RoleSwitch value={userType} onChange={setUserType} idPrefix="register-role" legend="I am a" />
 
-        <div className="grid gap-5 sm:grid-cols-2">
-          <label className="block">
-            <span className={fieldLabel}>First name</span>
-            <input
-              name="firstName"
-              value={first}
-              onChange={(event) => setFirst(event.target.value)}
-              autoComplete="given-name"
-              required
-              aria-invalid={invalid(first)}
-              className={fieldInput}
-            />
-          </label>
-          <label className="block">
-            <span className={fieldLabel}>Last name</span>
-            <input
-              name="lastName"
-              value={last}
-              onChange={(event) => setLast(event.target.value)}
-              autoComplete="family-name"
-              required
-              aria-invalid={invalid(last)}
-              className={fieldInput}
-            />
-          </label>
-        </div>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <label className="block">
+                <span className={fieldLabel}>First name</span>
+                <input
+                  name="firstName"
+                  value={first}
+                  onChange={(event) => setFirst(event.target.value)}
+                  autoComplete="given-name"
+                  required
+                  aria-invalid={invalid(first)}
+                  className={fieldInput}
+                />
+              </label>
+              <label className="block">
+                <span className={fieldLabel}>Last name</span>
+                <input
+                  name="lastName"
+                  value={last}
+                  onChange={(event) => setLast(event.target.value)}
+                  autoComplete="family-name"
+                  required
+                  aria-invalid={invalid(last)}
+                  className={fieldInput}
+                />
+              </label>
+            </div>
 
-        <label key={role.name} className="block">
-          <span className={fieldLabel}>{role.label}</span>
-          <input
-            name={role.name}
-            value={field}
-            onChange={(event) => setField(event.target.value)}
-            placeholder={role.example}
-            required
-            aria-invalid={invalid(field)}
-            className={fieldInput}
-          />
-        </label>
+            <label key={role.name} className="block">
+              <span className={fieldLabel}>{role.label}</span>
+              <input
+                name={role.name}
+                value={field}
+                onChange={(event) => setField(event.target.value)}
+                placeholder={role.example}
+                required
+                aria-invalid={invalid(field)}
+                className={fieldInput}
+              />
+            </label>
+          </>
+        )}
 
-        <div className="grid gap-5 border-t border-line pt-6 sm:grid-cols-2">
+        <div className={`grid gap-5 sm:grid-cols-2 ${createdEmail ? "" : "border-t border-line pt-6"}`}>
           <div>
             <label className="block">
               <span className={fieldLabel}>Email</span>
@@ -237,14 +266,14 @@ export default function RegisterPage() {
                 type="password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                autoComplete="new-password"
+                autoComplete={createdEmail ? "current-password" : "new-password"}
                 required
                 aria-invalid={sent && !passwordOk ? true : undefined}
-                aria-describedby="password-hint"
+                aria-describedby={createdEmail ? undefined : "password-hint"}
                 className={fieldInput}
               />
             </label>
-            <PasswordHint rules={rules} judged={password !== "" || sent} />
+            {!createdEmail && <PasswordHint rules={rules} judged={password !== "" || sent} />}
           </div>
         </div>
 
@@ -256,8 +285,8 @@ export default function RegisterPage() {
 
         {wait && <WaitNotice wait={wait} />}
 
-        <button type="submit" disabled={signUp.isPending || waiting} aria-busy={signUp.isPending} className={goldButton}>
-          {signUp.isPending ? "Creating account…" : "Create account"}
+        <button type="submit" disabled={pending || waiting} aria-busy={pending} className={goldButton}>
+          {signIn.isPending ? "Signing in…" : signUp.isPending ? "Creating account…" : createdEmail ? "Sign in" : "Create account"}
         </button>
       </form>
 

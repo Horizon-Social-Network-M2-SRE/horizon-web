@@ -110,16 +110,12 @@ function firstDetail(error: unknown): string | undefined {
   return undefined;
 }
 
-/**
- * Creates the account, then signs in with the same credentials: register itself does not sign in.
- * Throws RegisterError if the account is not created, LoginError if only the sign-in fails.
- */
+/** Creates the account, or throws RegisterError. It does not sign in: call `login` next. */
 export async function register(input: RegisterInput): Promise<void> {
   const { error, response } = await api.POST("/auth/register", { body: input });
   if (error !== undefined || !response.ok) {
     throw new RegisterError(response.status, firstDetail(error), rateLimitWait(response));
   }
-  await login(input.email, input.password);
 }
 
 /** The refresh got an answer, but neither a token nor a refusal (503: the session store is down). */
@@ -184,7 +180,7 @@ export async function getGoogleSignup(): Promise<GooglePending | null> {
 export async function completeGoogleSignup(input: GoogleSignupInput): Promise<void> {
   const { data, error, response } = await api.POST("/auth/google/signup", { body: input });
   if (!data) {
-    throw new RegisterError(response.status, firstDetail(error));
+    throw new RegisterError(response.status, firstDetail(error), rateLimitWait(response));
   }
   setAccessToken(data.access_token);
 }
