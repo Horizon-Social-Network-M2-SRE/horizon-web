@@ -1,4 +1,4 @@
-import { CheckIcon } from "@/components/brand/icons";
+import { CheckIcon, PlusIcon } from "@/components/brand/icons";
 
 export type ConnectState = "idle" | "sending" | "pending" | "connected" | "error";
 
@@ -27,11 +27,13 @@ export function ConnectButton({
   const failed = state === "error";
   const inactive = state === "sending" || state === "pending" || state === "connected";
   const look =
-    state === "pending" || state === "connected"
-      ? "bg-navy-100 text-navy"
-      : failed
-        ? "text-alert ring-1 ring-alert"
-        : "bg-gold text-navy-950";
+    state === "connected"
+      ? "bg-navy text-white"
+      : state === "pending"
+        ? "bg-navy-100 text-navy"
+        : failed
+          ? "text-alert ring-1 ring-alert"
+          : "bg-white text-navy ring-1 ring-navy-300 hover:bg-navy-50";
 
   return (
     <button
@@ -40,7 +42,8 @@ export function ConnectButton({
       aria-disabled={inactive}
       className={`${base} ${look} ${state === "sending" ? "opacity-60" : ""} aria-disabled:cursor-default`}
     >
-      {state === "connected" ? <CheckIcon className="size-4" /> : null}
+      {state === "connected" ? <CheckIcon className="size-4 text-gold" /> : null}
+      {state === "idle" ? <PlusIcon className="size-4" /> : null}
       <span>
         {state === "sending"
           ? "Sending…"

@@ -18,12 +18,7 @@ export default function FeedPage() {
       </section>
       {/* Desktop only: on a phone the tab bar has People. */}
       <aside aria-labelledby="find-people-title" className="hidden lg:block">
-        <h2 id="find-people-title" className="text-xl leading-tight font-bold text-ink">
-          Find people
-        </h2>
-        <div className="mt-6">
-          <PeopleSearch />
-        </div>
+        <PeopleSearch titleId="find-people-title" />
       </aside>
     </div>
   );

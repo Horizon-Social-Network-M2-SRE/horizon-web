@@ -40,6 +40,9 @@ Gold is never decoration: one gold action per view.
 - One list, `src/app/(app)/nav-items.ts`: a page is added when its route exists, and only then.
 - Phone: a tab bar at the bottom (`TabBar`, tabs 56px tall, current page gold and `aria-current="page"`, safe-area padding). From the `sm` breakpoint up the same links sit in the header (`HeaderNav`). With a single page there is no bar and the header link stays visible.
 - `src/components/ui/`: `Panel` (white panel, 16px radius, `line` ring, long navy shadow), `PageHeading` (the page's one h1), `EmptyState` (title plus one line), `PersonRow` (avatar, name, type and detail, action slot; the list row for search and connection requests). New signed-in pages are built from these.
+- Find people (`PeopleSearch`, on the People page and beside the feed) is the landing page's card: one white panel with its title, the search field and flat rows (`PersonRow` and `PeopleList` with `flat`), no panel inside the panel. Suggestions fill it until a name is searched.
+- Search field: on `navy-50` inside the card, `line` ring (navy while typing), the Search button inside it as navy text. The API searches names only, so the placeholder says no more.
+- Connect: white with a `navy-300` ring and a plus; `navy-100` "Request sent" while it waits; navy with a gold check once connected; `alert` ring on a failure. It is not gold: a list would show many gold actions.
 
 ## Motion
 

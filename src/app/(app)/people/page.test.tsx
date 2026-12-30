@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { components } from "@/lib/api/schema";
 import { json, mockApi } from "@/test/api-mock";
@@ -13,6 +13,7 @@ const fetchMock = vi.hoisted(() => {
 });
 
 type Page = components["schemas"]["SearchPage"];
+type Suggestions = components["schemas"]["Suggestions"];
 
 // Fixtures typed with the generated schema: a field renamed in the contract breaks these tests.
 const sara: Page["items"][number] = {
@@ -40,6 +41,8 @@ const omar: Page["items"][number] = {
   connection: "connected",
 };
 
+const suggest = (...items: Suggestions["items"]) => json(200, { items } satisfies Suggestions);
+
 beforeEach(() => {
   fetchMock.mockReset();
 });
@@ -52,6 +55,7 @@ function renderPage() {
       <PeoplePage />
     </QueryClientProvider>,
   );
+  return client;
 }
 
 function search(text: string) {
@@ -59,11 +63,129 @@ function search(text: string) {
   fireEvent.click(screen.getByRole("button", { name: "Search" }));
 }
 
-test("asks for a search before calling the API", () => {
-  const api = mockApi(fetchMock);
+const connect = (name: string) => fireEvent.click(screen.getByRole("button", { name: `Connect with ${name}` }));
+
+test("with no search, lists the suggested people, best first", async () => {
+  const api = mockApi(fetchMock, { suggestions: [() => suggest(sara, { ...lina, connection: "none" })] });
   renderPage();
-  expect(screen.getByText("Find people at your school.")).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toBe("Loading people…");
+  const list = await screen.findByRole("list", { name: "Suggested people" });
+  expect(within(list).getAllByRole("button").map((button) => button.textContent)).toEqual([
+    "Connect with Sara Ben Ali",
+    "Connect with Lina Haddad",
+  ]);
+  expect(new URL(api.suggestionCalls()[0].url).searchParams.get("limit")).toBe("5");
   expect(api.calls()).toHaveLength(0);
+});
+
+test("Connect on a suggestion keeps the row, the focus, and says Request sent", async () => {
+  const api = mockApi(fetchMock, { suggestions: [() => suggest(sara)] });
+  api.next(json(201, { id: "c1" }));
+  renderPage();
+  const button = await screen.findByRole("button", { name: "Connect with Sara Ben Ali" });
+  button.focus();
+  fireEvent.click(button);
+  expect(await screen.findByRole("button", { name: "Request sent to Sara Ben Ali" })).toBe(button);
+  expect(document.activeElement).toBe(button);
+  expect(await api.calls()[0].clone().json()).toEqual({ userId: "u1" });
+  expect(api.suggestionCalls()).toHaveLength(1);
+});
+
+test("a search replaces the suggestions, and emptying the box brings them back as they were", async () => {
+  const api = mockApi(fetchMock, { suggestions: [() => suggest(sara)] });
+  api.next(json(201, { id: "c1" }), json(200, { items: [omar], nextCursor: null } satisfies Page));
+  renderPage();
+  await screen.findByText("Sara Ben Ali");
+  connect("Sara Ben Ali");
+  await screen.findByRole("button", { name: "Request sent to Sara Ben Ali" });
+
+  search("om");
+  expect(await screen.findByText("Omar Trabelsi")).toBeTruthy();
+  expect(screen.getByRole("list", { name: "Search results" })).toBeTruthy();
+  expect(screen.queryByText("Sara Ben Ali")).toBeNull();
+
+  fireEvent.change(screen.getByLabelText("Search people by name"), { target: { value: "" } });
+  expect(screen.getByRole("button", { name: "Request sent to Sara Ben Ali" })).toBeTruthy();
+  expect(screen.queryByText("Omar Trabelsi")).toBeNull();
+});
+
+test("someone asked from a search says Request sent among the suggestions too", async () => {
+  const api = mockApi(fetchMock, { suggestions: [() => suggest(sara)] });
+  api.next(json(200, { items: [sara], nextCursor: null } satisfies Page), json(201, { id: "c1" }));
+  renderPage();
+  await screen.findByRole("list", { name: "Suggested people" });
+  search("sa");
+  await screen.findByRole("list", { name: "Search results" });
+  connect("Sara Ben Ali");
+  await screen.findByRole("button", { name: "Request sent to Sara Ben Ali" });
+  fireEvent.change(screen.getByLabelText("Search people by name"), { target: { value: "" } });
+  expect(screen.getByRole("list", { name: "Suggested people" }).textContent).toContain("Request sent to Sara Ben Ali");
+});
+
+test("a 409 on a suggestion reads them again, and says why the person left", async () => {
+  const api = mockApi(fetchMock, {
+    suggestions: [
+      () => suggest(sara, { ...lina, connection: "none" }),
+      () => suggest({ ...lina, connection: "none" }),
+    ],
+  });
+  api.next(json(409, { detail: "Already connected" }));
+  renderPage();
+  await screen.findByText("Sara Ben Ali");
+  connect("Sara Ben Ali");
+  const line = await screen.findByText(/already a request or a connection between you and Sara Ben Ali/);
+  expect(document.activeElement).toBe(line);
+  expect(within(line).getByRole("link", { name: "See Requests" }).getAttribute("href")).toBe("/requests");
+  expect(screen.queryByRole("button", { name: /Sara Ben Ali/ })).toBeNull();
+  expect(screen.getByText("Lina Haddad")).toBeTruthy();
+});
+
+test("a refetch drops someone connected elsewhere", async () => {
+  mockApi(fetchMock, {
+    suggestions: [
+      () => suggest(sara, { ...lina, connection: "none" }),
+      () => suggest({ ...lina, connection: "none" }),
+    ],
+  });
+  const client = renderPage();
+  await screen.findByText("Sara Ben Ali");
+  await act(() => client.refetchQueries());
+  await waitFor(() => expect(screen.queryByText("Sara Ben Ali")).toBeNull());
+  expect(screen.getByText("Lina Haddad")).toBeTruthy();
+});
+
+test("a refetch that fails keeps the people already on screen", async () => {
+  const api = mockApi(fetchMock, {
+    suggestions: [
+      () => suggest(sara),
+      () => json(500, { detail: "x" }),
+    ],
+  });
+  const client = renderPage();
+  await screen.findByText("Sara Ben Ali");
+  await act(() => client.refetchQueries());
+  expect(api.suggestionCalls()).toHaveLength(2);
+  expect(screen.getByText("Sara Ben Ali")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("says when there is no one to suggest", async () => {
+  mockApi(fetchMock, { suggestions: [() => suggest()] });
+  renderPage();
+  expect(await screen.findByText("No one to suggest yet.")).toBeTruthy();
+});
+
+test("suggestions that fail show an error, and Try again loads them", async () => {
+  mockApi(fetchMock, {
+    suggestions: [
+      () => json(500, { detail: "x" }),
+      () => suggest(sara),
+    ],
+  });
+  renderPage();
+  expect((await screen.findByRole("alert")).textContent).toBe("We could not load this list.");
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByText("Sara Ben Ali")).toBeTruthy();
 });
 
 test("searches by the typed name and shows each result with its type detail and link state", async () => {
