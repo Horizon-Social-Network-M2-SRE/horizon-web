@@ -22,7 +22,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       </header>
-      <main className={`mx-auto w-full max-w-2xl flex-1 lg:has-data-wide:max-w-[1180px] lg:has-data-wide:pl-[max(2rem,env(safe-area-inset-left))] lg:has-data-wide:pr-[max(2rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] py-6 sm:py-8 ${hasTabBar ? "pb-24 sm:pb-8" : ""}`}>
+      {/* Each page has its own width, not main: Next keeps the last pages here, hidden, so a rule on main
+          that looks for data-wide still finds the feed after leaving it. 640px + 2 gutters = 672px. */}
+      <main className={`mx-auto w-full max-w-[1180px] flex-1 *:mx-auto *:max-w-[640px] lg:*:data-wide:max-w-none pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] lg:pl-[max(2rem,env(safe-area-inset-left))] lg:pr-[max(2rem,env(safe-area-inset-right))] py-6 sm:py-8 ${hasTabBar ? "pb-24 sm:pb-8" : ""}`}>
         <SessionGate>{children}</SessionGate>
       </main>
       <TabBar />
