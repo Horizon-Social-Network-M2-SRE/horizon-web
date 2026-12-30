@@ -45,6 +45,7 @@ const EMPTY: Record<Tab, { title: string; text: React.ReactNode }> = {
 };
 
 // Same rule as the profile and search pages: retry only what may pass a moment later, twice at most.
+// Never a 429: sent again before its Retry-After, it would only be refused again.
 const retryable = (failures: number, error: Error) =>
   failures < 2 && (!(error instanceof ApiError) || [502, 503, 504].includes(error.status));
 

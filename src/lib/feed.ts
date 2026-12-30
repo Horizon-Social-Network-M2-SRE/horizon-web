@@ -3,6 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { ApiError } from "@/lib/connections";
+import { rateLimitWait } from "@/lib/rate-limit";
 import { withSession } from "@/lib/session";
 
 export type Post = components["schemas"]["Post"];
@@ -24,11 +25,12 @@ export const MAX_LIMIT = 50;
 export const POST_MAX_LENGTH = 1000;
 export const postLength = (text: string) => [...text.trim()].length;
 
-/** A post the API did not take. `detail` is its reason, when it gives one. */
+/** A post the API did not take. `detail` is its reason, when it gives one; `retryAfter` the seconds to wait after a 429. */
 export class PublishError extends ApiError {
   constructor(
     status: number,
     readonly detail?: string,
+    readonly retryAfter?: number,
   ) {
     super(status, "POST /posts");
   }
@@ -41,7 +43,8 @@ export async function publish(text: string): Promise<Post> {
   );
   if (!data) {
     const detail = error?.detail;
-    throw new PublishError(response.status, typeof detail === "string" ? detail : detail?.[0]?.msg);
+    const reason = typeof detail === "string" ? detail : detail?.[0]?.msg;
+    throw new PublishError(response.status, reason, rateLimitWait(response));
   }
   return data;
 }

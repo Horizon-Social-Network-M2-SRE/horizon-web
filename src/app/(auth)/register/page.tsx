@@ -7,7 +7,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { AuthFrame } from "@/components/brand/auth-frame";
 import { GoogleSignIn } from "@/components/brand/google-button";
 import { ROLE_FIELD, RoleSwitch, USER_TYPES, type UserType } from "@/components/brand/roles";
+import { WaitNotice } from "@/components/ui/wait-notice";
 import { LoginError, register, RegisterError, type RegisterInput } from "@/lib/auth";
+import { useWait, type WaitText } from "@/lib/use-wait";
 import {
   fieldInput,
   fieldLabel,
@@ -15,6 +17,7 @@ import {
   goldButton,
   isValidEmail,
   passwordRules,
+  TOO_MANY_ATTEMPTS,
   validateCredentials,
   type PasswordRule,
 } from "../validation";
@@ -51,6 +54,16 @@ function errorMessage(err: Error): string {
     return "Your account was created. Please sign in.";
   }
   return "Registration failed. Please try again.";
+}
+
+/** The 429, which can also come after the account was created: register and sign-in are counted together. */
+function waitText(err: LoginError | RegisterError): WaitText {
+  if (err instanceof RegisterError) return { reason: TOO_MANY_ATTEMPTS };
+  return {
+    reason: `Your account was created. ${TOO_MANY_ATTEMPTS}`,
+    next: "You can continue",
+    done: "Your account was created. You can sign in now.",
+  };
 }
 
 // The email's own message, under the field.
@@ -94,6 +107,7 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { wait, waiting, start, clear } = useWait();
   const role = ROLE_FIELD[userType];
   // Shown once the person leaves the field (not on the first letter typed), or after sending.
   const emailMessage = emailLeft || sent ? emailError(email) : null;
@@ -118,11 +132,18 @@ export default function RegisterPage() {
     mutationFn: register,
     // replace, not push: Back from the feed should not return to the register form.
     onSuccess: () => router.replace("/feed"),
-    onError: (err) => setError(errorMessage(err)),
+    onError: (err) => {
+      if ((err instanceof LoginError || err instanceof RegisterError) && err.retryAfter) {
+        return start(err.retryAfter, waitText(err));
+      }
+      setError(errorMessage(err));
+    },
   });
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (waiting) return;
+    clear();
     const input = toRegisterInput(new FormData(event.currentTarget), userType);
 
     const empty = [input.firstName, input.lastName, field.trim()].includes("");
@@ -233,7 +254,9 @@ export default function RegisterPage() {
           </p>
         )}
 
-        <button type="submit" disabled={signUp.isPending} aria-busy={signUp.isPending} className={goldButton}>
+        {wait && <WaitNotice wait={wait} />}
+
+        <button type="submit" disabled={signUp.isPending || waiting} aria-busy={signUp.isPending} className={goldButton}>
           {signUp.isPending ? "Creating account…" : "Create account"}
         </button>
       </form>

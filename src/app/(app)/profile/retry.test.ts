@@ -15,7 +15,7 @@ describe("retryable", () => {
     expect(retryable(1, new ProfileError(status))).toBe(true);
   });
 
-  test.each([501, 401, 500])("never retries a %i", (status) => {
+  test.each([501, 401, 500, 429])("never retries a %i", (status) => {
     expect(retryable(0, new ProfileError(status))).toBe(false);
     expect(retryable(1, new ProfileError(status))).toBe(false);
   });

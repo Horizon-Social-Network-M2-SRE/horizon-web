@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { json, mockApi } from "@/test/api-mock";
+import { json, mockApi, tooMany } from "@/test/api-mock";
 import RegisterPage from "./page";
 
 // The API client keeps a reference to fetch when it is created, so the mock must be in place
@@ -47,7 +47,10 @@ beforeEach(() => {
 });
 
 // Vitest runs without globals here, so Testing Library does not unmount between tests by itself.
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 test("creates the account, signs in and opens the feed", async () => {
   api.next(
@@ -177,4 +180,43 @@ test("an empty email is flagged when the form is sent", () => {
   expect(screen.getByText("Enter your email address.")).toBeTruthy();
   expect(screen.getByLabelText("Email").getAttribute("aria-invalid")).toBe("true");
   expect(api.calls()).toHaveLength(0);
+});
+
+// ---------- too many attempts (#67) ----------
+
+// Only the countdown's clock is fake: Testing Library and TanStack Query keep their real timers.
+const fakeClock = () => vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+const pass = (seconds: number) => act(() => vi.advanceTimersByTime(seconds * 1000));
+
+const WHY = "Too many attempts from this network, which may include other people's.";
+const createButton = () => screen.getByRole("button", { name: "Create account" }) as HTMLButtonElement;
+
+test("a 429 shows the wait, keeps what was typed, and the button comes back by itself", async () => {
+  fakeClock();
+  api.next(tooMany("12"));
+  fillAndSubmit({ ...SARA, Major: "SRE" });
+
+  expect((await screen.findByRole("alert")).textContent).toBe(`${WHY} Try again in 12 seconds.`);
+  expect(createButton().disabled).toBe(true);
+  expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("sara@example.com");
+
+  pass(11);
+  expect(createButton().disabled).toBe(true);
+  pass(1);
+  expect(createButton().disabled).toBe(false);
+  expect(screen.getByRole("alert").textContent).toBe("You can try again now.");
+  expect(api.calls()).toHaveLength(1); // nothing was sent by itself
+});
+
+test("a 429 on the sign-in after the account was created says that the account exists", async () => {
+  fakeClock();
+  api.next(json(201, { id: "6b0cb083ef5fdff7cd36a482", userType: "student" }), tooMany("12"));
+  fillAndSubmit({ ...SARA, Major: "SRE" });
+
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    `Your account was created. ${WHY} You can continue in 12 seconds.`,
+  );
+  pass(12);
+  expect(screen.getByRole("alert").textContent).toBe("Your account was created. You can sign in now.");
+  expect(replace).not.toHaveBeenCalled();
 });

@@ -5,6 +5,7 @@
 // The refresh token is an httpOnly cookie (path /api/auth) that only the browser sends.
 import { api, baseUrl } from "./api/client";
 import type { components } from "./api/schema";
+import { rateLimitWait } from "./rate-limit";
 
 let accessToken: string | null = null;
 const listeners = new Set<() => void>();
@@ -36,9 +37,15 @@ export function clearSession(): void {
   setAccessToken(null);
 }
 
-/** A failed sign-in. `status` is 401 for a wrong email or password, 422 for a malformed body. */
+/**
+ * A failed sign-in. `status` is 401 for a wrong email or password, 422 for a malformed body, 429 for
+ * too many attempts from this IP address (`retryAfter` is then the seconds to wait).
+ */
 export class LoginError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    readonly retryAfter?: number,
+  ) {
     super(status === 401 ? "Incorrect email or password" : `Sign-in failed (${status})`);
     this.name = "LoginError";
   }
@@ -56,7 +63,7 @@ export async function login(email: string, password: string): Promise<void> {
     body: form as LoginForm,
   });
   if (!data) {
-    throw new LoginError(response.status);
+    throw new LoginError(response.status, rateLimitWait(response));
   }
   setAccessToken(data.access_token);
 }
@@ -81,12 +88,14 @@ export type RegisterInput =
 
 /**
  * A failed registration. `status` is 409 when the email is already registered, 422 when a field is
- * refused by the server (`detail` is then its first message, e.g. a reserved email domain).
+ * refused by the server (`detail` is then its first message, e.g. a reserved email domain), 429 for
+ * too many attempts from this IP address, sign-ins included (`retryAfter`: the seconds to wait).
  */
 export class RegisterError extends Error {
   constructor(
     readonly status: number,
     readonly detail?: string,
+    readonly retryAfter?: number,
   ) {
     super(detail ?? `Registration failed (${status})`);
     this.name = "RegisterError";
@@ -108,7 +117,7 @@ function firstDetail(error: unknown): string | undefined {
 export async function register(input: RegisterInput): Promise<void> {
   const { error, response } = await api.POST("/auth/register", { body: input });
   if (error !== undefined || !response.ok) {
-    throw new RegisterError(response.status, firstDetail(error));
+    throw new RegisterError(response.status, firstDetail(error), rateLimitWait(response));
   }
   await login(input.email, input.password);
 }
