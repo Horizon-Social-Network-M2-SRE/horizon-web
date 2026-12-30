@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import FeedPage from "@/app/(app)/feed/page";
 import { clearSession } from "@/lib/auth";
-import type { SharedPost } from "@/lib/share";
+import type { Post } from "@/lib/feed";
 import { json, mockApi } from "@/test/api-mock";
 
 const fetchMock = vi.hoisted(() => {
@@ -12,20 +12,27 @@ const fetchMock = vi.hoisted(() => {
   return mock;
 });
 
-const original: SharedPost = {
+const original: Post = {
   id: "p1",
   author: { id: "u1", firstName: "Sara", lastName: "Ben Ali", avatarUrl: null },
   text: "Exam dates are out",
   createdAt: "2026-12-15T10:00:00Z",
+  likeCount: 0,
+  commentCount: 0,
+  likedByMe: false,
+  sharedFrom: null,
 };
-const repost: SharedPost = {
+const repost: Post = {
   id: "p2",
   author: { id: "u2", firstName: "Alan", lastName: "Turing", avatarUrl: null },
   text: "",
   createdAt: "2026-12-15T11:00:00Z",
+  likeCount: 0,
+  commentCount: 0,
+  likedByMe: false,
   sharedFrom: original,
 };
-const feed = (...items: SharedPost[]) => json(200, { items, cursor: "c", hasMore: false });
+const feed = (...items: Post[]) => json(200, { items, cursor: "c", hasMore: false, older: null });
 
 beforeEach(() => {
   fetchMock.mockReset();
@@ -81,6 +88,7 @@ test("an already shared post is not listed twice", async () => {
 });
 
 test.each([
+  [403, "Only the author's connections can share this post."],
   [404, "This post is no longer available."],
   [429, "Too many requests in a short time. Please wait a moment and try again."],
   [503, "Your post was not shared. Please try again."],
