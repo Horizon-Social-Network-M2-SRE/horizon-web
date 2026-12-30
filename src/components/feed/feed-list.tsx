@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/components/brand/brand";
 import { Comments } from "@/components/feed/comments";
 import { PostActions } from "@/components/feed/post-actions";
-import { ShareButton, SharedOriginal } from "@/components/feed/share";
+import { SharedOriginal } from "@/components/feed/share";
 import { PeopleList } from "@/components/people/people-list";
 import { ApiError, fullName } from "@/lib/connections";
 import { useLiveFeed } from "@/lib/feed-live";
@@ -39,7 +39,6 @@ function PostRow({ post }: { post: Post }) {
           <SharedOriginal post={post.sharedFrom} date={dateFormat.format(new Date(post.sharedFrom.createdAt))} />
         )}
         <PostActions post={post} commentsOpen={commentsOpen} onToggleComments={() => setCommentsOpen((open) => !open)} />
-        <ShareButton postId={post.id} />
         {commentsOpen && <Comments postId={post.id} />}
       </div>
     </li>

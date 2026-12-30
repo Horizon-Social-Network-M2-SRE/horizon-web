@@ -1,15 +1,17 @@
 "use client";
 
 import { CommentIcon, HeartIcon } from "@/components/brand/icons";
+import { ShareButton, useShare } from "@/components/feed/share";
 import type { Post } from "@/lib/feed";
 import { countsOf, interactionMessage } from "@/lib/interactions";
+import { shareMessage } from "@/lib/share";
 import { useLike } from "@/lib/use-interactions";
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
 /**
- * Under a post: the heart with its count (pressed when I like it) and the comment count, which
- * opens the post's comments. Same look as the example feed of the landing page.
+ * Under a post: the heart with its count (pressed when I like it), the comment count, which opens
+ * the post's comments, and the share icon. Same look as the example feed of the landing page.
  */
 export function PostActions({
   post,
@@ -22,6 +24,7 @@ export function PostActions({
 }) {
   const { likeCount, commentCount, likedByMe } = countsOf(post);
   const like = useLike(post.id);
+  const share = useShare(post.id);
 
   return (
     <>
@@ -48,10 +51,16 @@ export function PostActions({
           <span className="tabular-nums">{commentCount}</span>{" "}
           <span className="sr-only">{plural(commentCount, "comment", "comments")}, show the comments</span>
         </button>
+        <ShareButton share={share} />
       </div>
       {like.error && (
         <p role="alert" className="mt-1 text-sm font-semibold text-alert">
           {interactionMessage(like.error, "like")}
+        </p>
+      )}
+      {share.isError && (
+        <p role="alert" className="mt-1 text-sm font-semibold text-alert">
+          {shareMessage(share.error)}
         </p>
       )}
     </>

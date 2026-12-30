@@ -76,6 +76,17 @@ test("sharing a post puts the repost at the top and marks the button", async () 
   expect(done.disabled).toBe(true);
 });
 
+test("Share sits in the row of like and comment", async () => {
+  mockApi(fetchMock).next(feed(original));
+  renderFeed();
+  await screen.findByText("Exam dates are out");
+
+  const row = shareButton().parentElement!;
+  expect(within(row).getByRole("button", { name: /like this post/ })).toBeTruthy();
+  expect(within(row).getByRole("button", { name: /show the comments/ })).toBeTruthy();
+  expect(shareButton().querySelector("svg")).toBeTruthy();
+});
+
 test("an already shared post is not listed twice", async () => {
   mockApi(fetchMock).next(feed(repost, original), json(200, repost));
   renderFeed();

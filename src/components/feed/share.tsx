@@ -1,9 +1,10 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ShareIcon } from "@/components/brand/icons";
 import { fullName } from "@/lib/connections";
 import type { Post } from "@/lib/feed";
-import { addRepost, shareMessage, sharePost } from "@/lib/share";
+import { addRepost, sharePost } from "@/lib/share";
 
 /** The post a repost points at, quoted under the name of the person who shared it. */
 export function SharedOriginal({ post, date }: { post: NonNullable<Post["sharedFrom"]>; date: string }) {
@@ -21,25 +22,24 @@ export function SharedOriginal({ post, date }: { post: NonNullable<Post["sharedF
   );
 }
 
-export function ShareButton({ postId }: { postId: string }) {
+/** Share a post: the repost goes to the top of the feed. */
+export function useShare(postId: string) {
   const client = useQueryClient();
-  const share = useMutation({ mutationFn: () => sharePost(postId), onSuccess: (repost) => addRepost(client, repost) });
+  return useMutation({ mutationFn: () => sharePost(postId), onSuccess: (repost) => addRepost(client, repost) });
+}
 
+/** The share icon in the row of the heart and the comments. It has no count: the API does not send one. */
+export function ShareButton({ share }: { share: ReturnType<typeof useShare> }) {
   return (
-    <>
-      <button
-        type="button"
-        disabled={share.isPending || share.isSuccess}
-        onClick={() => share.mutate()}
-        className="press mt-2 -ml-2.5 min-h-11 rounded-full px-2.5 text-sm font-semibold text-ink-muted hover:bg-navy-50 disabled:hover:bg-transparent"
-      >
-        {share.isSuccess ? "Shared" : "Share"}
-      </button>
-      {share.isError && (
-        <p role="alert" className="mt-1 text-sm font-semibold text-alert">
-          {shareMessage(share.error)}
-        </p>
-      )}
-    </>
+    <button
+      type="button"
+      title={share.isSuccess ? undefined : "Share"}
+      disabled={share.isPending || share.isSuccess}
+      onClick={() => share.mutate()}
+      className={`press inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full px-2.5 hover:bg-navy-50 disabled:hover:bg-transparent ${share.isSuccess ? "text-navy" : ""}`}
+    >
+      <ShareIcon className="size-[18px]" />
+      <span className={share.isSuccess ? "" : "sr-only"}>{share.isSuccess ? "Shared" : "Share"}</span>
+    </button>
   );
 }
