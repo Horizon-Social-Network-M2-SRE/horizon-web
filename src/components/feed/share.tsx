@@ -6,7 +6,7 @@ import type { Post } from "@/lib/feed";
 import { addRepost, shareMessage, sharePost } from "@/lib/share";
 
 /** The post a repost points at, quoted under the name of the person who shared it. */
-export function SharedOriginal({ post, date }: { post: Post; date: string }) {
+export function SharedOriginal({ post, date }: { post: NonNullable<Post["sharedFrom"]>; date: string }) {
   const name = fullName(post.author);
   return (
     <figure aria-label={`Original post by ${name}`} className="mt-2.5 rounded-2xl p-4 ring-1 ring-line">
