@@ -208,15 +208,111 @@ test("a 429 shows the wait, keeps what was typed, and the button comes back by i
   expect(api.calls()).toHaveLength(1); // nothing was sent by itself
 });
 
-test("a 429 on the sign-in after the account was created says that the account exists", async () => {
+// ---------- the account exists, the sign-in failed (#82) ----------
+
+const CREATED = () => json(201, { id: "6b0cb083ef5fdff7cd36a482", userType: "student" });
+const TOKEN = () => json(200, { access_token: "token", token_type: "bearer", expires_in: 900 });
+const paths = () => api.calls().map((request) => new URL(request.url).pathname);
+const signInButton = () => screen.getByRole("button", { name: "Sign in" }) as HTMLButtonElement;
+const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+test("a 429 on the sign-in after the account was created: after the wait, the form only signs in", async () => {
   fakeClock();
-  api.next(json(201, { id: "6b0cb083ef5fdff7cd36a482", userType: "student" }), tooMany("12"));
+  api.next(CREATED(), tooMany("12"), TOKEN());
   fillAndSubmit({ ...SARA, Major: "SRE" });
 
   expect((await screen.findByRole("alert")).textContent).toBe(
     `Your account was created. ${WHY} You can continue in 12 seconds.`,
   );
+  expect(signInButton().disabled).toBe(true);
+  expect(screen.queryByRole("button", { name: "Create account" })).toBeNull();
+  expect(screen.queryByLabelText("First name")).toBeNull(); // only what signing in needs is left
+  fireEvent.submit(signInButton().form!); // Enter in a field
+  expect(paths()).toHaveLength(2);
+
   pass(12);
   expect(screen.getByRole("alert").textContent).toBe("Your account was created. You can sign in now.");
   expect(replace).not.toHaveBeenCalled();
+  fireEvent.click(signInButton());
+
+  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/feed"));
+  expect(paths()).toEqual(["/api/auth/register", "/api/auth/login", "/api/auth/login"]);
+  expect(await api.calls()[2].text()).toBe("username=sara%40example.com&password=demo+pass+123");
+});
+
+test("a second 429 keeps the form on signing in", async () => {
+  fakeClock();
+  api.next(CREATED(), tooMany("3"), tooMany("60"));
+  fillAndSubmit({ ...SARA, Major: "SRE" });
+  await screen.findByRole("alert");
+  pass(3);
+  fireEvent.click(signInButton());
+
+  await vi.waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toBe(`Your account was created. ${WHY} You can continue in 60 seconds.`),
+  );
+  expect(signInButton().disabled).toBe(true);
+});
+
+const FAILED = "Your account was created, but signing in did not work. Please try again.";
+
+test("a server error on the sign-in after the 201: the next press only signs in", async () => {
+  api.next(CREATED(), json(503, { detail: "Session store unavailable" }), TOKEN());
+  fillAndSubmit({ ...SARA, Major: "SRE" });
+
+  expect((await screen.findByRole("alert")).textContent).toBe(FAILED);
+  fireEvent.click(signInButton());
+
+  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/feed"));
+  expect(paths()).toEqual(["/api/auth/register", "/api/auth/login", "/api/auth/login"]);
+});
+
+test("no answer to the sign-in after the 201 does not say that the registration failed", async () => {
+  fetchMock.mockImplementation(async (input) => {
+    const { pathname } = new URL((input as Request).url);
+    if (pathname.endsWith("/auth/google")) return json(200, { enabled: false });
+    if (pathname.endsWith("/auth/register")) return CREATED();
+    throw new TypeError("Failed to fetch");
+  });
+  fillAndSubmit({ ...SARA, Major: "SRE" });
+
+  expect((await screen.findByRole("alert")).textContent).toBe(FAILED);
+  expect(signInButton().disabled).toBe(false);
+});
+
+test("an email or password edited after the 201 is used to sign in, and a 401 names the account's email", async () => {
+  api.next(CREATED(), json(503, {}), json(401, { detail: "Incorrect email or password" }), TOKEN());
+  fillAndSubmit({ ...SARA, Major: "SRE" });
+  await screen.findByRole("alert");
+
+  type("Email", "other@example.com");
+  type("Password", "another pass");
+  fireEvent.click(signInButton());
+  await vi.waitFor(() =>
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Incorrect email or password. Your account was created with sara@example.com.",
+    ),
+  );
+  expect(await api.calls()[2].text()).toBe("username=other%40example.com&password=another+pass");
+
+  type("Password", "short");
+  fireEvent.click(signInButton());
+  expect(screen.getByRole("alert").textContent).toBe("Password must be at least 8 characters.");
+  expect(paths()).toHaveLength(3);
+
+  type("Email", "sara@example.com");
+  type("Password", "demo pass 123");
+  fireEvent.click(signInButton());
+  await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/feed"));
+  expect(paths().filter((path) => path.endsWith("/register"))).toHaveLength(1);
+});
+
+test("the password is not written to the browser's storage or the address", async () => {
+  api.next(CREATED(), json(503, {}));
+  fillAndSubmit({ ...SARA, Major: "SRE" });
+  await screen.findByRole("alert");
+
+  expect(localStorage).toHaveLength(0);
+  expect(sessionStorage).toHaveLength(0);
+  expect(document.cookie + window.location.href).not.toContain("demo");
 });

@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { AuthFrame } from "@/components/brand/auth-frame";
 import { ROLE_FIELD, RoleSwitch, type UserType } from "@/components/brand/roles";
+import { WaitNotice } from "@/components/ui/wait-notice";
 import { completeGoogleSignup, getGoogleSignup, RegisterError, type GoogleSignupInput } from "@/lib/auth";
-import { fieldInput, fieldLabel, formPanel, goldButton } from "../../validation";
+import { useWait } from "@/lib/use-wait";
+import { fieldInput, fieldLabel, formPanel, goldButton, TOO_MANY_ATTEMPTS } from "../../validation";
 
 function toInput(first: string, last: string, userType: UserType, field: string): GoogleSignupInput {
   const common = { firstName: first.trim(), lastName: last.trim() };
@@ -30,6 +32,7 @@ export default function GoogleSignupPage() {
   const [userType, setUserType] = useState<UserType>("student");
   const [field, setField] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const { wait, waiting, start, clear } = useWait();
   const role = ROLE_FIELD[userType];
 
   useEffect(() => {
@@ -43,18 +46,22 @@ export default function GoogleSignupPage() {
   const finish = useMutation({
     mutationFn: completeGoogleSignup,
     onSuccess: () => router.replace("/feed"),
-    onError: (err) =>
+    onError: (err) => {
+      if (err instanceof RegisterError && err.retryAfter) return start(err.retryAfter, { reason: TOO_MANY_ATTEMPTS });
       setError(
         err instanceof RegisterError && err.status === 409
           ? "An account with this email already exists. Sign in with Google from the sign-in page."
           : err instanceof RegisterError && err.status === 404
             ? "This Google sign-up expired. Start again with Google."
             : "Your account could not be created. Please try again.",
-      ),
+      );
+    },
   });
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (waiting) return;
+    clear();
     const missing = [first, last, field].some((value) => !value.trim());
     setError(missing ? "Fill in every field." : null);
     if (!missing) finish.mutate(toInput(first, last, userType, field));
@@ -115,7 +122,9 @@ export default function GoogleSignupPage() {
           </p>
         )}
 
-        <button type="submit" disabled={finish.isPending} aria-busy={finish.isPending} className={goldButton}>
+        {wait && <WaitNotice wait={wait} />}
+
+        <button type="submit" disabled={finish.isPending || waiting} aria-busy={finish.isPending} className={goldButton}>
           {finish.isPending ? "Creating account…" : "Create account"}
         </button>
       </form>
