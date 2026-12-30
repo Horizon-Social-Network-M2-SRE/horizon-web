@@ -35,6 +35,12 @@ export function validateCredentials(email: string, password: string): string | n
   return null;
 }
 
+/**
+ * A 429 on sign-in or register. The API counts attempts per IP address, and a campus shares one: the
+ * person reading this may have tried only once.
+ */
+export const TOO_MANY_ATTEMPTS = "Too many attempts from this network, which may include other people's.";
+
 export const fieldInput =
   "w-full min-h-12 rounded-xl border border-line bg-white px-3.5 text-base text-ink placeholder:text-ink-muted/60 transition-[border-color,box-shadow] duration-150 focus:border-navy focus:outline-none focus:ring-2 focus:ring-gold/60 aria-invalid:border-alert";
 

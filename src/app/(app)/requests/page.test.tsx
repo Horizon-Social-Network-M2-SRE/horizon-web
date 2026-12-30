@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { components } from "@/lib/api/schema";
-import { json, mockApi } from "@/test/api-mock";
+import { json, mockApi, tooMany } from "@/test/api-mock";
 import RequestsPage from "./page";
 
 // The tab lives in the address (?tab=). A small address bar: router.replace changes it, and the
@@ -258,4 +258,13 @@ test("someone accepted on Received is in Connections without a reload", async ()
   expect(await screen.findByText("No request to answer.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Connections" }));
   expect(await screen.findByText("Sara Ben Ali")).toBeTruthy();
+});
+
+test("a 429 is not sent again by itself", async () => {
+  const api = mockApi(fetchMock);
+  api.next(tooMany("30"));
+  renderPage();
+  // The error shows at once: with an automatic retry the list would still be loading.
+  expect((await screen.findByRole("alert")).textContent).toContain("We could not load this list.");
+  expect(api.calls()).toHaveLength(1);
 });

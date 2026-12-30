@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import FeedPage from "@/app/(app)/feed/page";
 import type { components } from "@/lib/api/schema";
-import { clearSession, login } from "@/lib/auth";
+import { clearSession, getAccessToken, login } from "@/lib/auth";
 import type { Post } from "@/lib/feed";
-import { json, mockApi } from "@/test/api-mock";
+import { json, mockApi, tooMany } from "@/test/api-mock";
 
 // The API client keeps a reference to fetch when it is created: the mock must exist first.
 const fetchMock = vi.hoisted(() => {
@@ -43,7 +43,10 @@ beforeEach(() => {
   fetchMock.mockReset();
   clearSession();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 function renderFeed() {
   const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
@@ -279,7 +282,58 @@ test("no answer (network) keeps the text and says so", async () => {
   expect(field().value).toBe("Post number 1");
 });
 
+test("a 429 keeps the text, which can still be edited, and Post comes back when the wait ends", async () => {
+  // Only the countdown's clock is fake: Testing Library and TanStack Query keep their real timers.
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+  const api = mockApi(fetchMock);
+  api.next(emptyFeed(), tooMany("20"));
+  renderFeed();
+  await screen.findByText("Nothing here yet.");
+  const button = () => screen.getByRole("button", { name: "Post" }) as HTMLButtonElement;
+
+  write("Post number 1");
+  send();
+  expect((await screen.findByRole("alert")).textContent).toBe(
+    "Too many posts, comments or shares in a short time. Your text is still here. You can post again in 20 seconds.",
+  );
+  expect(field().value).toBe("Post number 1");
+  expect(field().getAttribute("aria-invalid")).toBeNull(); // nothing is wrong with the text
+  expect(document.activeElement).toBe(field());
+
+  // Typing meanwhile does not hide the wait or bring the button back.
+  write("Post number 2");
+  act(() => vi.advanceTimersByTime(19_000));
+  expect(screen.getByText(/You can post again in 1 second\.$/)).toBeTruthy();
+  expect(button().disabled).toBe(true);
+  fireEvent.submit(field().closest("form")!);
+  expect(api.calls()).toHaveLength(2);
+
+  act(() => vi.advanceTimersByTime(1_000));
+  expect(screen.getByRole("alert").textContent).toBe("You can post again now.");
+  api.next(json(201, postNumber(2)));
+  fireEvent.click(button());
+  expect(await screen.findByText("Post number 2", { selector: "li p" })).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(field().value).toBe("");
+});
+
 // The session
+
+test("a 429 after the token was refreshed keeps the text and the session", async () => {
+  const token = (value: string) => json(200, { access_token: value, token_type: "bearer", expires_in: 900 });
+  const api = mockApi(fetchMock);
+  api.next(token("t0"));
+  await login("sara.demo@horizon.example", "Demo-pass-123");
+  api.next(emptyFeed(), json(401, { detail: "Invalid token" }), token("t1"), tooMany("20"));
+  renderFeed();
+  await screen.findByText("Nothing here yet.");
+
+  write("Post number 1");
+  send();
+  expect((await screen.findByRole("alert")).textContent).toContain("You can post again in 20 seconds.");
+  expect(field().value).toBe("Post number 1");
+  expect(getAccessToken()).toBe("t1");
+});
 
 test("an expired token is refreshed once for the feed, a post and the people search", async () => {
   const token = (value: string) => json(200, { access_token: value, token_type: "bearer", expires_in: 900 });

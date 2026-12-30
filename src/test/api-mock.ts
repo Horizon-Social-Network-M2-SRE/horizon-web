@@ -6,6 +6,13 @@ export function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 }
 
+/** The API's 429 (app/core/ratelimit.py), with `Retry-After` when given. */
+export function tooMany(retryAfter?: string): Response {
+  const response = json(429, { detail: "Too many requests, try again later" });
+  if (retryAfter !== undefined) response.headers.set("Retry-After", retryAfter);
+  return response;
+}
+
 const isGoogleStatus = (request: Request) => request.method === "GET" && new URL(request.url).pathname.endsWith("/auth/google");
 
 /**

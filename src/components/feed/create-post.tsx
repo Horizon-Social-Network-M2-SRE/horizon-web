@@ -4,7 +4,16 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState, type FormEvent } from "react";
 import { fieldInput, fieldLabel } from "@/app/(auth)/validation";
 import { Panel } from "@/components/ui/panel";
+import { WaitNotice } from "@/components/ui/wait-notice";
 import { addToFeed, POST_MAX_LENGTH, postLength, publish, PublishError } from "@/lib/feed";
+import { useWait } from "@/lib/use-wait";
+
+// A 429: the API counts a person's posts, comments and shares together.
+const TOO_MANY_POSTS = {
+  reason: "Too many posts, comments or shares in a short time. Your text is still here.",
+  next: "You can post again",
+  done: "You can post again now.",
+};
 
 /** What to tell the author when the post was not published. The text stays in the field. */
 function publishMessage(error: Error): string {
@@ -24,6 +33,7 @@ export function CreatePost() {
   const field = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const { wait, waiting, start, clear } = useWait();
 
   const post = useMutation({
     mutationFn: publish,
@@ -31,7 +41,10 @@ export function CreatePost() {
       addToFeed(queryClient, published);
       setText("");
     },
-    onError: (error) => setProblem(publishMessage(error)),
+    onError: (error) => {
+      if (error instanceof PublishError && error.retryAfter) return start(error.retryAfter, TOO_MANY_POSTS);
+      setProblem(publishMessage(error));
+    },
     // The button was disabled while sending, so the keyboard focus was lost: back to the text.
     onSettled: () => field.current?.focus(),
   });
@@ -41,7 +54,8 @@ export function CreatePost() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (post.isPending) return;
+    if (post.isPending || waiting) return;
+    clear();
     const found =
       length === 0 ? "Write something first." : over > 0 ? `A post can be at most ${POST_MAX_LENGTH} characters.` : null;
     setProblem(found);
@@ -78,6 +92,11 @@ export function CreatePost() {
             {problem}
           </p>
         )}
+        {wait && (
+          <div className="mt-3">
+            <WaitNotice wait={wait} />
+          </div>
+        )}
         <div className="mt-3 flex items-center justify-between gap-4">
           <div className="text-sm text-ink-muted">
             <p id="post-count" className={`tabular-nums ${over > 0 ? "font-semibold text-alert" : ""}`}>
@@ -89,7 +108,7 @@ export function CreatePost() {
           </div>
           <button
             type="submit"
-            disabled={post.isPending}
+            disabled={post.isPending || waiting}
             aria-busy={post.isPending}
             className="press min-h-11 shrink-0 rounded-full bg-gold px-6 font-bold text-navy-950 hover:bg-gold-200 disabled:opacity-60"
           >
