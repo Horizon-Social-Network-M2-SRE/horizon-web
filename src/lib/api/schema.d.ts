@@ -263,6 +263,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggestions
+         * @description People the caller may want to connect with, best first.
+         *
+         *     First the people connected with the caller's connections (the most shared connections first),
+         *     then those of the same type with the same major, speciality or role, then the newest accounts.
+         *     Never the caller, nor anyone they already have a link with, even a rejected one: `connection` is
+         *     always `none`. An empty list is a 200.
+         */
+        get: operations["suggestions_users_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/me": {
         parameters: {
             query?: never;
@@ -1166,6 +1191,14 @@ export interface components {
             /** Major */
             major: string;
         };
+        /**
+         * Suggestions
+         * @description Body of ``GET /users/suggestions``: people to connect with, best first.
+         */
+        Suggestions: {
+            /** Items */
+            items: (components["schemas"]["StudentResult"] | components["schemas"]["StaffResult"] | components["schemas"]["TeacherResult"])[];
+        };
         /** TeacherGoogleSignup */
         TeacherGoogleSignup: {
             /** Firstname */
@@ -1849,6 +1882,56 @@ export interface operations {
                 };
             };
             /** @description q missing, empty (also once spaces, hyphens and apostrophes are removed) or over 50 characters; unknown type; limit outside 1..50; cursor not from a previous page */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Sessions store (Redis) unavailable: retry after the Retry-After delay */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    suggestions_users_suggestions_get: {
+        parameters: {
+            query?: {
+                /** @description How many people at most */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Suggestions"];
+                };
+            };
+            /** @description Missing or invalid token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description limit outside 1..20 */
             422: {
                 headers: {
                     [name: string]: unknown;
