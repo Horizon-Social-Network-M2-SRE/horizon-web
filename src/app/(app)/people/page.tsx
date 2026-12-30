@@ -6,7 +6,7 @@ export default function PeoplePage() {
     <section aria-labelledby="people-title">
       <PageHeading id="people-title">People</PageHeading>
       <div className="mt-6">
-        <PeopleSearch />
+        <PeopleSearch titleId="people-card-title" />
       </div>
     </section>
   );
