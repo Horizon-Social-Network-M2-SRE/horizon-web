@@ -19,7 +19,14 @@ const SARA = { id: "u-sara", firstName: "Sara", lastName: "Ben Ali", avatarUrl: 
 
 const BASE = { id: "p1", author: SARA, text: "Exam room changed to B12", createdAt: "2026-12-20T09:00:00Z" };
 /** A post as the contract sends it, with the counters of backend #73. */
-const post = (counts?: Partial<PostCounts>): Post => ({ ...BASE, likeCount: 0, commentCount: 0, likedByMe: false, ...counts });
+const post = (counts?: Partial<PostCounts>): Post => ({
+  ...BASE,
+  likeCount: 0,
+  commentCount: 0,
+  likedByMe: false,
+  sharedFrom: null,
+  ...counts,
+});
 /** A post from an API deployed before #73, which does not send the counters at all. */
 const olderPost = () => BASE as Post;
 const comment = (n: number, author = SARA): Comment => ({
